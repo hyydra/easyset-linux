@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Frissítés és Alvás
+Comment=Windows-stílusú frissítés és alvó módba helyezés
+Exec=%h/.local/bin/windows-update-agent.sh --sleep-and-update
+Icon=system-software-update
+Terminal=false
+Categories=System;

@@ -87,10 +87,11 @@ show_menu() {
     echo "5) Windows-style Ctrl+C / Ctrl+V everywhere (kitty terminal)"
     echo "6) Keyboard backlight keys (Fn+Space)"
     echo "7) Password keyring (GNOME Keyring, requires sudo)"
-    echo "8) Install Everything"
-    echo "9) Exit"
+    echo "8) Windows-style Update Manager (GUI & wake updater)"
+    echo "9) Install Everything"
+    echo "10) Exit"
     echo "========================================="
-    read -rp "Select an option [1-9]: " choice
+    read -rp "Select an option [1-10]: " choice
     case "$choice" in
         1)
             bash "$ROOT_DIR/desktop/xfce-panel-watchdog/install.sh"
@@ -114,9 +115,12 @@ show_menu() {
             as_root bash "$ROOT_DIR/desktop/keyring/setup-keyring.sh"
             ;;
         8)
-            install_all
+            bash "$ROOT_DIR/desktop/windows-update/install.sh"
             ;;
         9)
+            install_all
+            ;;
+        10)
             echo "Exiting."
             exit 0
             ;;
@@ -158,6 +162,9 @@ else
         --keyring)
             as_root bash "$ROOT_DIR/desktop/keyring/setup-keyring.sh"
             ;;
+        --windows-update|--update-gui)
+            bash "$ROOT_DIR/desktop/windows-update/install.sh"
+            ;;
         --all)
             install_all
             ;;
@@ -182,7 +189,7 @@ else
             as_root bash "$ROOT_DIR/safety/easylinux-rollback.sh" "$@"
             ;;
         *)
-            echo "Usage: ${PROG##*/} [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
+            echo "Usage: ${PROG##*/} [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
             exit 1
             ;;
     esac

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN_DIR="${EASYLINUX_BIN_DIR:-$HOME/.local/bin}"
+DESKTOP_DIR="${EASYLINUX_DESKTOP_DIR:-$HOME/.local/share/applications}"
+SYSTEMD_USER_DIR="${EASYLINUX_SYSTEMD_USER_DIR:-$HOME/.config/systemd/user}"
+
+echo "==> Installing Windows-style Update Manager..."
+mkdir -p "$BIN_DIR" "$DESKTOP_DIR" "$SYSTEMD_USER_DIR"
+
+install -m 755 "$SCRIPT_DIR/windows-update-gui.py" "$BIN_DIR/windows-update-gui.py"
+install -m 755 "$SCRIPT_DIR/windows-update-listener.py" "$BIN_DIR/windows-update-listener.py"
+install -m 755 "$SCRIPT_DIR/windows-update-agent.sh" "$BIN_DIR/windows-update-agent.sh"
+
+sed "s|%h|$HOME|g" "$SCRIPT_DIR/windows-update.desktop" > "$DESKTOP_DIR/windows-update.desktop"
+sed "s|%h|$HOME|g" "$SCRIPT_DIR/windows-update-sleep.desktop" > "$DESKTOP_DIR/windows-update-sleep.desktop"
+chmod +x "$DESKTOP_DIR/windows-update.desktop" "$DESKTOP_DIR/windows-update-sleep.desktop"
+
+cp "$SCRIPT_DIR/windows-update-agent.service" "$SYSTEMD_USER_DIR/windows-update-agent.service"
+if command -v systemctl >/dev/null 2>&1 && [ -z "${EASYLINUX_TEST:-}" ]; then
+    systemctl --user daemon-reload || true
+    systemctl --user enable --now windows-update-agent.service || true
+fi
+
+echo "[✓] Windows-style Update Manager installed."

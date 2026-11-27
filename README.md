@@ -49,6 +49,12 @@ A curated collection of automated fixers, watchdogs, and desktop utilities for L
 - Installs GNOME Keyring, its PAM module, Seahorse and `secret-tool` so browsers, Wi-Fi, git and mail clients can store passwords and the keyring unlocks with the login: `sudo easylinux --keyring` (also part of `--system`).
 - Checks that the display manager's PAM stack loads `pam_gnome_keyring` and tells you if not. The `login` keyring needs the same password as the user account.
 
+#### Windows-Style Update Manager (`desktop/windows-update`)
+- Automated Linux update manager with an authentic Windows-style progress interface (`windows-update-gui.py`).
+- Listens for lid-open and wake/resume events via D-Bus (`windows-update-listener.py`).
+- Sudo-free, background package updates and automatic reboot handling (`windows-update-agent.sh`).
+- Installed via `easylinux --windows-update` or from `desktop/windows-update/install.sh`.
+
 ### 2. Hardware Tweaks (`hardware/`)
 
 #### ThinkPad X280 System & Driver Fixes (`hardware/thinkpad-x280`)

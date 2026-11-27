@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Windows Update
+Comment=Látványos Windows-stílusú frissítéskezelő
+Exec=%h/.local/bin/windows-update-gui.py --windowed
+Icon=system-software-update
+Terminal=false
+Categories=System;Settings;
