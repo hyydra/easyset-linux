@@ -52,11 +52,26 @@ if [ "$(id -u)" -eq 0 ]; then echo "  skip --system dispatch (running as root wo
     assert_contains "$SB/out" "harden-boot.sh" "--system hardens the boot everywhere"
     assert_contains "$SB/out" "fix-system-errors.sh" "--system applies ThinkPad fixes on an X280"
     assert_contains "$SB/out" "setup-touchpad-split.sh" "--system applies the touchpad split on an X280"
+    assert_contains "$SB/out" "Thunderbolt firmware" "--system checks the Thunderbolt firmware on an X280"
     echo "ThinkPad T14" > "$SB/dmi"
     EASYLINUX_DMI_FILE="$SB/dmi" PATH="$SB/bin:$PATH" bash install.sh --system > "$SB/out" 2>&1
     assert_contains "$SB/out" "harden-boot.sh" "other laptop: boot hardening still applied"
     assert_lacks "$SB/out" "fix-system-errors.sh" "other laptop: hardware fixes skipped"
 fi
+
+echo "-- graphical admin prompt: --as-root only runs shipped scripts"
+mkdir -p "$SB/rd/sub"; cp install.sh VERSION "$SB/rd/"; printf '#!/bin/sh\necho "RAN $*"\n' > "$SB/rd/sub/ok.sh"; printf 'x\n' > "$SB/rd/plain.txt"
+ar() { ES_TEST=1 bash "$SB/rd/install.sh" --as-root "$@" > "$SB/out" 2>&1; }
+ar sub/ok.sh a b; assert_contains "$SB/out" "RAN a b" "a shipped script runs, with its arguments"
+ar ../etc/passwd.sh; assert_contains "$SB/out" "Refusing" "path traversal is refused"
+ar /bin/true.sh;     assert_contains "$SB/out" "Refusing" "absolute paths are refused"
+ar plain.txt;        assert_contains "$SB/out" "Refusing" "non-script files are refused"
+ar sub/missing.sh;   assert_contains "$SB/out" "Refusing" "unknown scripts are refused"
+env -u ES_TEST bash install.sh --as-root sub/ok.sh > "$SB/out" 2>&1; assert_contains "$SB/out" "pkexec (root) only" "a normal user cannot call --as-root directly"
+sed 's|@PREFIX@|/usr|' packaging/org.easyset.policy.in > "$SB/policy"
+assert_contains "$SB/policy" 'org.freedesktop.policykit.exec.path">/usr/bin/easyset<' "polkit action is bound to the easyset command"
+assert_contains "$SB/policy" "<allow_active>auth_admin_keep</allow_active>" "an administrator password is required (remembered briefly)"
+assert_lacks "$SB/policy" "yes</allow" "no action is granted without authentication"
 
 echo "-- set-scroll-direction"
 S=hardware/thinkpad-x280/set-scroll-direction.sh
@@ -122,8 +137,288 @@ sh "$SB/helper-test"; assert_eq "$(cat "$SB/led/brightness")" 2 "helper sets the
 echo "-- suspend keys"
 printf '#!/bin/sh\necho "$@" >> %s/xfconf\n' "$SB" > "$SB/bin/xfconf-query"; chmod +x "$SB/bin/xfconf-query"
 PATH="$SB/bin:$PATH" bash desktop/suspend-keys/install.sh >/dev/null 2>&1
-assert_contains "$SB/xfconf" "/commands/custom/XF86Suspend -n -t string -s systemctl suspend" "XF86Suspend bound to systemctl suspend"
-assert_contains "$SB/xfconf" "/commands/custom/XF86Sleep -n -t string -s systemctl suspend" "Fn+4 (XF86Sleep) bound"
+assert_contains "$SB/xfconf" "/xfce4-power-manager/logind-handle-suspend-key -n -t bool -s true" "xfpm leaves the suspend key to logind"
+assert_contains "$SB/xfconf" "/xfce4-power-manager/logind-handle-power-key -n -t bool -s true" "xfpm leaves the power key to logind"
+assert_contains "$SB/xfconf" "/xfce4-power-manager/power-button-action -n -t uint -s 0" "xfpm's own power-button action is off (no second handler)"
+EASYLINUX_LOGIND_DROPIN="$SB/logind.conf" bash desktop/suspend-keys/setup-system.sh >/dev/null 2>&1
+assert_contains "$SB/logind.conf" "HandlePowerKey=suspend" "logind: power button suspends"
+assert_contains "$SB/logind.conf" "HandleSuspendKey=suspend" "logind: suspend key suspends"
+
+echo "-- Thunderbolt firmware check"
+C=hardware/thinkpad-x280/check-thunderbolt-firmware.sh
+mkdir -p "$SB/tbt"; echo "ThinkPad X280" > "$SB/dmi-x280"; echo "ThinkPad T14" > "$SB/dmi-t14"
+tbt() { EASYLINUX_DMI_FILE="$SB/$1" EASYLINUX_TBT_SYSFS="$SB/tbt" PATH="$SB/bin:$PATH" bash "$C" ${2:-} > "$SB/out" 2>&1; }
+echo "14.0" > "$SB/tbt/nvm_version"; tbt dmi-x280
+assert_eq "$?" 0 "an outdated firmware is a warning, not a failure"
+assert_contains "$SB/out" "NVM 14.0 is OLDER than 20" "NVM 14.0 is reported as affected"
+assert_contains "$SB/out" "easylinux --tbt-update" "the fix command is shown"
+printf '#!/bin/sh\necho "$@" >> %s/notified\n' "$SB" > "$SB/bin/notify-send"; chmod +x "$SB/bin/notify-send"
+tbt dmi-x280 --notify
+assert_contains "$SB/notified" "Thunderbolt firmware is outdated" "--notify shows a desktop notification"
+echo "20.0" > "$SB/tbt/nvm_version"; rm -f "$SB/notified"; tbt dmi-x280 --notify
+assert_contains "$SB/out" "not affected" "NVM 20.0 is fine"
+assert_no_file "$SB/notified" "no notification when the firmware is fixed"
+echo "14.0" > "$SB/tbt/nvm_version"; tbt dmi-t14
+assert_contains "$SB/out" "Not a ThinkPad X280" "other laptops are skipped"
+rm -f "$SB/tbt/nvm_version"; tbt dmi-x280
+assert_contains "$SB/out" "Thunderbolt controller not visible" "missing controller is skipped, not an error"
+
+echo "-- Yaru theme with light/dark cycle"
+mkdir -p "$SB/themes/Yaru/gtk-3.0" "$SB/themes/Yaru/xfwm4" "$SB/themes/Yaru-hdpi/xfwm4" "$SB/themes/Yaru-dark/xfwm4" "$SB/themes/Yaru-dark-hdpi/xfwm4" \
+         "$SB/icons/Yaru" "$SB/icons/Yaru-dark" "$SB/xf" "$SB/home"
+cat > "$SB/bin/xfconf-query" <<'STUB'
+#!/bin/sh
+# tiny xfconf: one file per channel+property
+c=""; p=""; v=""; mode=get
+while [ $# -gt 0 ]; do case "$1" in -c) c="$2"; shift ;; -p) p="$2"; shift ;; -s) v="$2"; mode=set; shift ;; -r) mode=rm ;; esac; shift; done
+f="$XF/$c$(echo "$p" | tr / _)"
+case $mode in get) [ -f "$f" ] && cat "$f" || exit 1 ;; set) echo "$v" > "$f" ;; rm) rm -f "$f" ;; esac
+STUB
+printf '#!/bin/sh\n[ "$1" = set ] && echo "$4" > "$XF/gs_$3"\nexit 0\n' > "$SB/bin/gsettings"
+chmod +x "$SB/bin/xfconf-query" "$SB/bin/gsettings"; export XF="$SB/xf"
+echo Greybird > "$XF/xsettings_Net_ThemeName"; echo Default-xhdpi > "$XF/xfwm4_general_theme"; echo 144 > "$XF/xsettings_Xft_DPI"
+th() { EASYLINUX_THEMES_DIR="$SB/themes" EASYLINUX_ICONS_DIR="$SB/icons" HOME="$SB/home" XDG_STATE_HOME="$SB/state" XDG_CONFIG_HOME="$SB/cfgt" PATH="$SB/bin:$PATH" "$@" >/dev/null 2>&1; }
+TB="$SB/home/.local/bin/easylinux-theme"
+EASYLINUX_NOW=12:00 th bash desktop/theme/install.sh; EASYLINUX_NOW=12:00 th bash desktop/theme/install.sh
+assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru "noon: light Yaru"
+assert_eq "$(cat "$XF/xfwm4_general_theme")" Yaru-hdpi "window frame follows the DPI (144 -> hdpi)"
+assert_eq "$(cat "$XF/gs_color-scheme")" default "noon: apps told light"
+assert_contains "$SB/cfgt/systemd/user/easylinux-theme.timer" "OnCalendar=*:0/10" "timer checks the schedule every 10 minutes"
+assert_contains "$SB/state/easylinux/theme-backup" "Greybird" "original theme saved (not overwritten by the second run)"
+EASYLINUX_NOW=21:30 th "$TB" --timer
+assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru-dark "21:30: timer switches to dark"
+assert_eq "$(cat "$XF/xsettings_Net_IconThemeName")" Yaru-dark "dark icons (Yaru without elementary)"
+mkdir -p "$SB/icons/elementary"; : > "$SB/icons/elementary/index.theme"
+EASYLINUX_NOW=21:40 th "$TB" auto
+assert_eq "$(cat "$XF/xsettings_Net_IconThemeName")" elementary "with elementary installed: elementary icons at night"
+EASYLINUX_NOW=10:00 th "$TB" auto
+assert_eq "$(cat "$XF/xsettings_Net_IconThemeName")" elementary "and by day"
+mkdir -p "$SB/home/.local/share/icons/easylinux"; : > "$SB/home/.local/share/icons/easylinux/index.theme"
+th "$TB" refresh
+assert_eq "$(cat "$XF/xsettings_Net_IconThemeName")" easylinux "the generated minimalist overlay is used when installed"
+rm -rf "$SB/home/.local/share/icons/easylinux"
+rm -rf "$SB/icons/elementary"; EASYLINUX_NOW=21:30 th "$TB" auto
+assert_eq "$(cat "$XF/xfwm4_general_theme")" Yaru-dark-hdpi "dark window frame at hdpi"
+assert_eq "$(cat "$XF/gs_color-scheme")" prefer-dark "apps told dark"
+EASYLINUX_NOW=06:59 th "$TB" --timer
+assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru-dark "06:59: still dark"
+EASYLINUX_NOW=07:00 th "$TB" --timer
+assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru "07:00: light again"
+th "$TB" toggle
+assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru-dark "toggle flips to dark"
+EASYLINUX_NOW=12:00 th "$TB" --timer
+assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru-dark "after a manual choice the timer leaves it alone"
+EASYLINUX_NOW=12:00 th "$TB" auto
+assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru "auto returns to the schedule"
+th bash desktop/theme/uninstall.sh
+assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Greybird "uninstall restores the GTK theme"
+assert_eq "$(cat "$XF/xfwm4_general_theme")" Default-xhdpi "uninstall restores the window frame"
+assert_no_file "$XF/xsettings_Net_IconThemeName" "a value that was unset before is unset again"
+assert_no_file "$SB/cfgt/systemd/user/easylinux-theme.timer" "uninstall removes the timer"
+rm -rf "$SB/themes/Yaru"; th bash desktop/theme/install.sh; rc=$?
+EASYLINUX_THEMES_DIR="$SB/themes" HOME="$SB/home" XDG_STATE_HOME="$SB/state" PATH="$SB/bin:$PATH" bash desktop/theme/install.sh > "$SB/out" 2>&1
+assert_eq "$rc" 1 "missing Yaru theme is reported as a failure"
+assert_contains "$SB/out" "apt install yaru-theme-gtk" "and says how to install it"
+unset XF
+
+echo "-- global keyboard: layout indicator as text"
+cat > "$SB/bin/xfconf-query" <<'STUB'
+#!/bin/sh
+case "$*" in
+    *" -l"*) echo /plugins/plugin-18 ;;
+    *"-p /plugins/plugin-18") echo xkb ;;
+    *" -s "*) echo "$@" >> "$KB" ;;
+esac
+STUB
+chmod +x "$SB/bin/xfconf-query"; export KB="$SB/kb"
+PATH="$SB/bin:$PATH" bash desktop/xfce-global-keyboard/set-global-keyboard.sh >/dev/null 2>&1
+assert_contains "$KB" "/plugins/plugin-18/group-policy -n -t uint -s 0" "layout is global"
+assert_contains "$KB" "/plugins/plugin-18/display-type -n -t uint -s 1" "indicator shows text, not a flag"
+assert_contains "$KB" "/plugins/plugin-18/display-name -n -t uint -s 1" "indicator shows the language"
+unset KB
+
+echo "-- IBus tray icon is hidden only when IBus has no real input method"
+cat > "$SB/bin/gsettings" <<'STUB'
+#!/bin/sh
+case "$1 $2 $3" in
+    "get org.freedesktop.ibus.general preload-engines") echo "$IBUS_ENGINES" ;;
+    "set org.freedesktop.ibus.panel show-icon-on-systray") echo "$4" >> "$GS" ;;
+esac
+STUB
+chmod +x "$SB/bin/gsettings"; export GS="$SB/gs"
+printf '#!/bin/sh\nexit 0\n' > "$SB/bin/xfconf-query"; chmod +x "$SB/bin/xfconf-query"
+printf '#!/bin/sh\nexit 0\n' > "$SB/bin/ibus-daemon"; chmod +x "$SB/bin/ibus-daemon"
+gk() { rm -f "$GS"; IBUS_ENGINES="$1" PATH="$SB/bin:$PATH" bash desktop/xfce-global-keyboard/set-global-keyboard.sh >/dev/null 2>&1; }
+gk "['xkb:us::eng']";                assert_contains "$GS" "false" "single xkb engine: tray icon hidden"
+gk "@as []";                         assert_contains "$GS" "false" "no engine: tray icon hidden"
+gk "['xkb:us::eng', 'mozc-jp']";     assert_no_file "$GS" "a real input method keeps the tray icon"
+gk "['xkb:us::eng', 'xkb:hu::hun']"; assert_no_file "$GS" "more than one engine keeps the tray icon"
+rm -f "$SB/bin/ibus-daemon"
+# a minimal PATH without ibus-daemon (IBus uninstalled): the IBus step is skipped entirely
+mkdir -p "$SB/noibus"; for c in bash grep sed cat dirname printf rm mkdir basename env; do ln -sf "$(command -v "$c")" "$SB/noibus/$c"; done
+ln -sf "$SB/bin/gsettings" "$SB/noibus/gsettings"; ln -sf "$SB/bin/xfconf-query" "$SB/noibus/xfconf-query"
+rm -f "$GS"; IBUS_ENGINES="['xkb:us::eng']" PATH="$SB/noibus" "$SB/noibus/bash" desktop/xfce-global-keyboard/set-global-keyboard.sh > "$SB/out" 2>&1
+assert_no_file "$GS" "without IBus installed the IBus step does nothing"
+assert_lacks "$SB/out" "IBus" "and does not mention IBus"
+unset GS IBUS_ENGINES; rm -f "$SB/bin/gsettings"
+
+echo "-- layout indicator replaces the xkb plugin"
+mkdir -p "$SB/xp"
+cat > "$SB/bin/xfconf-query" <<'STUB'
+#!/bin/sh
+# xfconf stub: one file per property (arrays = one value per line), channel ignored
+p=""; vals=""; mode=get; arr=0
+while [ $# -gt 0 ]; do case "$1" in
+    -p) p="$2"; shift ;; -s) vals="$vals$2
+"; mode=set; shift ;; -l) mode=list ;; -r) mode=rm ;; --force-array) arr=1 ;; esac; shift; done
+f="$XP/$(echo "$p" | tr / _)"
+case $mode in
+    list) for x in "$XP"/*; do basename "$x" | tr _ /; done ;;
+    get)  [ -f "$f" ] || exit 1
+          if [ "$(wc -l < "$f")" -gt 1 ] || [ -f "$f.arr" ]; then printf 'Value is an array with %s items:\n\n' "$(wc -l < "$f")"; fi
+          cat "$f" ;;
+    set)  printf '%s' "$vals" > "$f"; if [ "$arr" = 1 ]; then : > "$f.arr"; fi ;;
+    rm)   rm -f "$f" "$f.arr" "$f"_* ;;
+esac
+STUB
+chmod +x "$SB/bin/xfconf-query"; export XP="$SB/xp"
+printf '1\n' > "$XP/_panels"; : > "$XP/_panels.arr"
+printf '1\n6\n18\n8\n' > "$XP/_panels_panel-1_plugin-ids"; : > "$XP/_panels_panel-1_plugin-ids.arr"
+echo whiskermenu > "$XP/_plugins_plugin-1"; echo systray > "$XP/_plugins_plugin-6"; echo xkb > "$XP/_plugins_plugin-18"; echo clock > "$XP/_plugins_plugin-8"
+li() { HOME="$SB/home" PATH="$SB/bin:$PATH" bash desktop/xfce-global-keyboard/layout-indicator.sh "$@" > "$SB/out" 2>&1; }
+li; li
+assert_eq "$(paste -sd' ' "$XP/_panels_panel-1_plugin-ids")" "1 6 19 8" "genmon takes the xkb plugin's place on the panel"
+assert_eq "$(cat "$XP/_plugins_plugin-19")" genmon "new plugin is a Generic Monitor"
+assert_contains "$XP/_plugins_plugin-19_command" "easylinux-layout genmon-19" "it runs easylinux-layout with its own name"
+assert_contains "$SB/out" "already installed" "second run changes nothing"
+assert_file "$SB/home/.local/bin/easylinux-layout" "helper installed"
+li --undo
+assert_eq "$(paste -sd' ' "$XP/_panels_panel-1_plugin-ids")" "1 6 18 8" "undo puts the xkb plugin back"
+assert_no_file "$XP/_plugins_plugin-19" "undo removes the genmon plugin"
+unset XP
+
+echo "-- panel look"
+mkdir -p "$SB/pl/xp" "$SB/pl/conf/xfce4/panel" "$SB/pl/weather/simplistic" "$SB/pl/icons/elementary/status/32" "$SB/pl/data"
+cat > "$SB/pl/xfconf-query" <<'STUB'
+#!/bin/sh
+p=""; v=""; mode=get
+while [ $# -gt 0 ]; do case "$1" in -p) p="$2"; shift ;; -s) v="$v$2
+"; mode=set; shift ;; -l) mode=list ;; -r) mode=rm ;; esac; shift; done
+f="$XPL/$(echo "$p" | tr / _)"
+case $mode in
+    list) for x in "$XPL"/*; do basename "$x" | tr _ /; done ;;
+    get)  [ -f "$f" ] && cat "$f" || exit 1 ;;
+    set)  printf '%s' "$v" > "$f" ;;
+    rm)   rm -f "$f" ;;
+esac
+STUB
+chmod +x "$SB/pl/xfconf-query"; export XPL="$SB/pl/xp"
+printf '#!/bin/sh\necho "  dimensions:    1280x720 pixels (339x191 millimeters)"\n' > "$SB/pl/xdpyinfo"; chmod +x "$SB/pl/xdpyinfo"
+echo 36 > "$XPL/_panels_panel-1_size"; echo 0 > "$XPL/_panels_panel-1_icon-size"; echo false > "$XPL/_panels_panel-1_position-locked"
+printf '1\n2\n10\n12\n' > "$XPL/_panels_panel-1_plugin-ids"; echo actions > "$XPL/_plugins_plugin-10"
+echo whiskermenu > "$XPL/_plugins_plugin-1"; printf '/* user css */\n.dim-label { color: #404040; }\n' > "$SB/pl/gtk.css"; mkdir -p "$SB/pl/conf/gtk-3.0"; cp "$SB/pl/gtk.css" "$SB/pl/conf/gtk-3.0/gtk.css"
+echo tasklist > "$XPL/_plugins_plugin-2"; echo systray > "$XPL/_plugins_plugin-6"; echo battery > "$XPL/_plugins_plugin-12"; echo weather > "$XPL/_plugins_plugin-17"
+echo /usr/share/xfce4/weather/icons/liquid > "$XPL/_plugins_plugin-17_theme-dir"
+printf 'display_icon=false\ndisplay_bar=true\ndisplay_percentage=true\n' > "$SB/pl/conf/xfce4/panel/battery-12.rc"
+pl() { ES_TEST=1 EASYLINUX_ICONS_DIR="$SB/pl/icons" EASYLINUX_WEATHER_ICONS="$SB/pl/weather" XDG_CONFIG_HOME="$SB/pl/conf" XDG_STATE_HOME="$SB/pl/state" XDG_DATA_HOME="$SB/pl/data" HOME="$SB/pl/home" PATH="$SB/pl:$PATH" bash desktop/theme/panel-look.sh "$@" > "$SB/out" 2>&1; }
+pl; pl
+assert_eq "$(cat "$XPL/_panels_panel-1_size")" 48 "roomy 48 px bar"
+assert_eq "$(cat "$XPL/_panels_panel-1_icon-size")" 32 "menu/task icons 32 px"
+assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 12" "the user-name (actions) button is removed from the panel"
+assert_file "$SB/pl/data/icons/easylinux/index.theme" "minimalist icon overlay generated"
+assert_eq "$(cat "$XPL/_panels_panel-1_position-locked")" true "position locked (no drag handles)"
+assert_eq "$(cat "$XPL/_plugins_plugin-6_icon-size")" 22 "tray icons 22 px"
+assert_eq "$(cat "$XPL/_plugins_plugin-2_show-handle")" false "task-list handle off"
+assert_eq "$(cat "$XPL/_plugins_plugin-17_theme-dir")" "$SB/pl/weather/simplistic" "flat weather icons"
+assert_eq "$(cat "$XPL/_plugins_plugin-1_menu-height")" 632 "start menu fits the screen: 720 - 48 bar - 40 margin"
+assert_contains "$SB/pl/conf/gtk-3.0/gtk.css" "#whiskermenu-window" "start menu outline removed through GTK CSS"
+assert_eq "$(cat "$XPL/_plugins_plugin-1_button-title")" Start "the menu button says Start"
+assert_eq "$(cat "$XPL/_plugins_plugin-1_show-button-title")" true "and shows the title (wide click target)"
+assert_contains "$SB/pl/conf/gtk-3.0/gtk.css" "easylinux-panel-padding" "panel buttons get padding"
+assert_eq "$(grep -c 'easylinux-whisker: start menu' "$SB/pl/conf/gtk-3.0/gtk.css")" 1 "CSS block added once (second run changes nothing)"
+assert_contains "$SB/pl/conf/xfce4/panel/battery-12.rc" "display_icon=true" "battery shows an icon"
+assert_contains "$SB/pl/conf/xfce4/panel/battery-12.rc" "display_bar=false" "battery bar off"
+assert_contains "$SB/pl/state/easylinux/panel-look-backup" "/usr/share/xfce4/weather/icons/liquid" "original weather theme saved (not overwritten by the second run)"
+pl --undo
+assert_eq "$(cat "$XPL/_panels_panel-1_icon-size")" 0 "undo restores the icon size"
+assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 10 12" "undo puts the user-name button back"
+assert_no_file "$SB/pl/data/icons/easylinux/index.theme" "undo removes the icon overlay"
+assert_eq "$(cat "$XPL/_plugins_plugin-17_theme-dir")" /usr/share/xfce4/weather/icons/liquid "undo restores the weather icons"
+assert_contains "$SB/pl/conf/xfce4/panel/battery-12.rc" "display_bar=true" "undo restores the battery plugin settings"
+assert_no_file "$XPL/_plugins_plugin-6_icon-size" "undo removes values that were not set before"
+assert_lacks "$SB/pl/conf/gtk-3.0/gtk.css" "easylinux-whisker" "undo removes the CSS blocks"
+assert_lacks "$SB/pl/conf/gtk-3.0/gtk.css" "easylinux-panel-padding" "including the padding block"
+assert_contains "$SB/pl/conf/gtk-3.0/gtk.css" ".dim-label" "and keeps the user's own CSS"
+unset XPL
+
+echo "-- desktop layout"
+mkdir -p "$SB/dl/xp"
+cat > "$SB/dl/xfconf-query" <<'STUB'
+#!/bin/sh
+c=""; p=""; v=""; mode=get
+while [ $# -gt 0 ]; do case "$1" in -c) c="$2"; shift ;; -p) p="$2"; shift ;; -s) v="$2"; mode=set; shift ;; -r) mode=rm ;; esac; shift; done
+f="$XDL/$c$(echo "$p" | tr / _)"
+case $mode in get) [ -f "$f" ] && cat "$f" || exit 1 ;; set) echo "$v" > "$f" ;; rm) rm -f "$f" ;; esac
+STUB
+chmod +x "$SB/dl/xfconf-query"; export XDL="$SB/dl/xp"
+echo 0 > "$XDL/xfce4-desktop_desktop-icons_gravity"; echo 4 > "$XDL/xfwm4_general_workspace_count"
+dl() { ES_TEST=1 XDG_STATE_HOME="$SB/dl/state" PATH="$SB/dl:$PATH" bash desktop/theme/desktop-layout.sh "$@" > "$SB/out" 2>&1; }
+dl; dl
+assert_eq "$(cat "$XDL/xfce4-desktop_desktop-icons_gravity")" 2 "icons at the far right (top right, by columns)"
+assert_eq "$(cat "$XDL/xfce4-desktop_desktop-icons_confirm-sorting")" false "no arrange confirmation"
+assert_eq "$(cat "$XDL/xfwm4_general_workspace_count")" 1 "a single workspace"
+assert_eq "$(cat "$XDL/xfce4-desktop_backdrop_single-workspace-mode")" true "same desktop on every workspace"
+assert_contains "$SB/dl/state/easylinux/desktop-layout-backup" "workspace_count	int	4" "original workspace count saved (not overwritten by the second run)"
+dl --undo
+assert_eq "$(cat "$XDL/xfce4-desktop_desktop-icons_gravity")" 0 "undo restores the icon placement"
+assert_eq "$(cat "$XDL/xfwm4_general_workspace_count")" 4 "undo restores the workspace count"
+assert_no_file "$XDL/xfce4-desktop_desktop-icons_confirm-sorting" "undo unsets values that were not set before"
+unset XDL
+
+echo "-- minimalist, colourless icon set"
+MI=desktop/theme/minimal-icons.sh
+XDG_DATA_HOME="$SB/mi" bash "$MI" > "$SB/out" 2>&1
+D="$SB/mi/icons/easylinux"
+for n in scalable/battery-full-charging scalable/battery-low scalable/xfce4-battery-ok-charging status/symbolic/battery-level-50-symbolic scalable/user-home scalable/user-trash scalable/drive-harddisk scalable/drive-removable-media; do assert_file "$D/$n.svg" "icon $n"; done
+assert_contains "$D/index.theme" "Inherits=elementary,hicolor" "overlay inherits the main icon theme (only adds icons)"
+python3 -I -c "
+import glob, sys, xml.etree.ElementTree as ET
+bad = []
+for f in glob.glob('$D/**/*.svg', recursive=True):
+    try: ET.parse(f)
+    except Exception as e: bad.append(f)
+print(len(bad))" > "$SB/xml"
+assert_eq "$(cat "$SB/xml")" 0 "every generated icon is valid SVG"
+colours="$(grep -rhoE '#[0-9a-fA-F]{6}' "$D" | sort -u | while read -r c; do r=$((16#${c:1:2})); g=$((16#${c:3:2})); b=$((16#${c:5:2})); d=$(( r>g ? r-g : g-r )); e=$(( g>b ? g-b : b-g )); [ $d -gt 40 ] || [ $e -gt 40 ] && echo "$c"; done)"
+assert_eq "$colours" "" "no colour at all: only grey tones"
+XDG_DATA_HOME="$SB/mi" bash "$MI" --undo > /dev/null 2>&1
+assert_no_file "$D" "--undo removes the overlay"
+
+echo "-- standalone icon theme package"
+(cd "$TEST_ROOT" && bash packaging/build-icons.sh >/dev/null 2>&1); IC="dist/easyset-icons-$(cat VERSION).tar.gz"
+assert_file "$IC" "make icons builds the tarball"
+tar -tzf "$IC" > "$SB/ic"
+assert_contains "$SB/ic" "easyset/index.theme" "it has an index.theme"
+assert_contains "$SB/ic" "easyset/LICENSE" "it ships the CC0 license"
+assert_contains "$SB/ic" "easyset/scalable/user-home.svg" "and the icons"
+
+echo "-- doctor (read-only hardware report)"
+mkdir -p "$SB/dmid"; echo "LENOVO" > "$SB/dmid/sys_vendor"; echo "20KES1F400" > "$SB/dmid/product_name"; echo "ThinkPad X280" > "$SB/dmid/product_version"
+EASYLINUX_DMI_DIR="$SB/dmid" bash install.sh --doctor > "$SB/out" 2>&1; assert_eq "$?" 0 "doctor runs"
+assert_contains "$SB/out" "ThinkPad X280 (touchpad" "recognises the X280 profile"
+echo "Apple Inc." > "$SB/dmid/sys_vendor"; echo "MacBookPro" > "$SB/dmid/product_name"; : > "$SB/dmid/product_version"
+EASYLINUX_DMI_DIR="$SB/dmid" bash install.sh --doctor > "$SB/out" 2>&1
+assert_contains "$SB/out" "Hardware profile: Apple" "recognises a Mac"
+rm -rf "$SB/dmid"; EASYLINUX_DMI_DIR="$SB/dmid" bash install.sh --doctor > "$SB/out" 2>&1; assert_eq "$?" 0 "unknown hardware does not break it"
+
+echo "-- XFCE base installer"
+mkdir -p "$SB/xb"; printf '#!/bin/sh\nexit 1\n' > "$SB/xb/dpkg"; printf '#!/bin/sh\nexit 0\n' > "$SB/xb/apt-cache"; printf '#!/bin/sh\necho "apt-get $*" >> %s/aptlog\n' "$SB" > "$SB/xb/apt-get"
+chmod +x "$SB/xb/"*
+PATH="$SB/xb:$PATH" bash desktop/xfce-base/setup-xfce.sh > "$SB/out" 2>&1
+assert_contains "$SB/aptlog" "install -y" "missing XFCE packages are installed through apt"
+assert_contains "$SB/aptlog" "xfce4" "including xfce4"
+rm -f "$SB/aptlog"; EASYLINUX_NO_PKG=1 PATH="$SB/xb:$PATH" bash desktop/xfce-base/setup-xfce.sh > "$SB/out" 2>&1
+assert_no_file "$SB/aptlog" "with package installation disabled nothing is installed"
 
 echo "-- keyring module"
 S=desktop/keyring/setup-keyring.sh
