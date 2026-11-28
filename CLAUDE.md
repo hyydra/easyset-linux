@@ -4,9 +4,11 @@ easyset linux (command `easyset`, repo `hyydra/easyset-linux`) sets up a Linux d
 
 ## Setting up a new machine (the order matters)
 1. `easyset --doctor` (read-only): what hardware, desktop and tools the machine has. Read it before anything else.
-2. `easyset --user` (no root): look, panel, desktop layout, icons. Safe to run and to undo (`desktop/theme/*.sh --undo`).
-3. `sudo easyset --system` only after reading `--doctor`: system fixes. A snapshot is taken first; undo with `sudo easyset --rollback`.
-4. Hardware fixes exist only for a ThinkPad X280; on other machines they are skipped. Do not invent fixes for hardware you cannot test: add a `hardware/<machine>/` folder only after measuring on that machine.
+2. `easyset --clean-xfce` (no root): start from a clean XFCE, with the distribution's default settings. Only when the user asks for it: it resets their panel, theme, shortcuts and wallpaper. A backup is made first; undo with `easyset --clean-xfce --undo`, then log out and in.
+3. `easyset --user` (no root): look, panel, desktop layout, icons. Safe to run and to undo (`desktop/theme/*.sh --undo`).
+4. `sudo easyset --system` only after reading `--doctor`: system fixes. A snapshot is taken first; undo with `sudo easyset --rollback`.
+5. Installing the `.deb` runs step 4 by itself, so read `--doctor` before installing. Except on an X280, leave out the Synaptics driver: `sudo apt install ./dist/easyset_<version>_all.deb xserver-xorg-input-synaptics-`.
+6. Hardware fixes exist only for a ThinkPad X280; on other machines they are skipped. Do not invent fixes for hardware you cannot test: add a `hardware/<machine>/` folder only after measuring on that machine.
 
 ## Rules
 - Root steps go through the graphical admin prompt (polkit, `pkexec`) or `sudo` typed by the user. Never set up passwordless sudo for yourself.

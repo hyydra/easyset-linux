@@ -131,6 +131,19 @@ In a graphical session the installed package asks for the administrator password
 make deb                                   # builds dist/easylinux_<version>_all.deb
 sudo apt install ./dist/easyset_0.4.0_all.deb
 ```
+Except on a ThinkPad X280, leave out the Synaptics touchpad driver, which can take over from the driver in use (note the `-` at the end):
+```bash
+sudo apt install ./dist/easyset_0.4.0_all.deb xserver-xorg-input-synaptics-
+```
+
+### Start from a clean XFCE
+```bash
+easyset --clean-xfce          # back up, then reset this user's XFCE settings (asks first)
+easyset --user                # apply the easyset look and settings on top
+easyset --clean-xfce --undo   # restore the backup, then log out and back in
+```
+This puts the panel, theme, shortcuts, wallpaper, window, power and default-app settings back to the distribution's defaults. Docks such as Plank no longer start. Display, keyboard and pointer settings, display scaling and other autostart entries are kept. Backups are in `~/.local/state/easylinux/xfce-reset/`. It never runs by itself: not at install time, at login, or as part of `--all`. `--undo` restores XFCE settings only, not what `easyset --user` adds elsewhere, such as timers and GTK styles.
+
 Installing the package applies the settings, with the safety net armed first:
 - **At install time (root):** GRUB hardening + rollback tool + boot guard on every machine, and the ThinkPad X280 fixes only on an X280 (`easyset --system`).
 - **At each user's next login (once per version):** global keyboard layout, panel watchdog, Windows-style Ctrl+C/V (`easyset --user`).

@@ -242,6 +242,10 @@ else
         --xfce)
             as_root bash "$ROOT_DIR/desktop/xfce-base/setup-xfce.sh"
             ;;
+        --clean-xfce)   # only on request; never part of --user, --system or --all
+            shift
+            bash "$ROOT_DIR/desktop/xfce-base/reset-xfce.sh" "$@"
+            ;;
         --doctor)
             bash "$ROOT_DIR/hardware/generic/doctor.sh"
             ;;
@@ -253,7 +257,7 @@ else
             as_root bash "$ROOT_DIR/safety/easylinux-rollback.sh" "$@"
             ;;
         *)
-            echo "Usage: ${PROG##*/} [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --tbt-check | --doctor | --xfce | --tbt-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
+            echo "Usage: ${PROG##*/} [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --tbt-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
             exit 1
             ;;
     esac
