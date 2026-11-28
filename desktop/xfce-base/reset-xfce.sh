@@ -26,6 +26,14 @@ live() { [ -z "${ES_TEST:-}" ]; }
 pause() { if live; then sleep "$1"; fi; }
 kept_channel() { case "$KEEP_CHANNELS" in *" $1 "*) return 0 ;; esac; return 1; }
 
+# Plank can ignore SIGTERM, so check that the dock is really gone
+stop_dock() {
+    pkill -u "$(id -u)" -x "$1" || return 0
+    local i
+    for i in 1 2 3; do pgrep -u "$(id -u)" -x "$1" >/dev/null || return 0; sleep 1; done
+    pkill -KILL -u "$(id -u)" -x "$1" || true
+}
+
 watchdog_was_on=0
 stop_panel() {
     live || return 0
@@ -126,7 +134,7 @@ reset() {
         if [ -f "$f" ]; then rm -f "$CONFIG/autostart/$(basename "$f")"; echo "[✓] Dock no longer starts: $(basename "$f")"; fi
     done
     if live; then
-        for name in $DOCKS; do pkill -u "$(id -u)" -x "$name" || true; done
+        for name in $DOCKS; do stop_dock "$name"; done
     fi
 
     start_panel
