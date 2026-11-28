@@ -65,10 +65,10 @@ easyset linux is built on top of **XFCE**: the look (theme, icons, panel, deskto
 - Checks that the display manager's PAM stack loads `pam_gnome_keyring` and tells you if not. The `login` keyring needs the same password as the user account.
 
 #### Windows-Style Update Manager (`desktop/windows-update`)
-- Automated Linux update manager with an authentic Windows-style progress interface (`windows-update-gui.py`).
-- Listens for lid-open and wake/resume events via D-Bus (`windows-update-listener.py`).
-- Sudo-free, background package updates and automatic reboot handling (`windows-update-agent.sh`).
-- Installed via `easylinux --windows-update` or from `desktop/windows-update/install.sh`.
+- Graphical update manager that asks before installing updates and before restarting (`windows-update-gui.py`).
+- After wake-up or lid open, offers known updates at most once a day (`windows-update-listener.py`).
+- Uses the administrator prompt (`pkexec`), never passwordless `sudo`. It never removes packages to update, and it cannot roll packages back.
+- Installed via `easyset --windows-update` or from `desktop/windows-update/install.sh`.
 
 ### 2. Hardware Tweaks (`hardware/`)
 

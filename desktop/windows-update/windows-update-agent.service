@@ -1,12 +1,14 @@
 [Unit]
-Description=EasyLinux - Windows-style Auto Update Agent (on wake / lid open / sudoless)
-After=graphical-session.target network.target
+Description=easyset update manager (offers updates after wake-up or lid open)
+After=graphical-session.target
 
 [Service]
 Type=simple
 ExecStart=%h/.local/bin/windows-update-listener.py
 Restart=always
 RestartSec=5
+# Stopping the listener must not kill an update window that is installing packages.
+KillMode=process
 
 [Install]
 WantedBy=default.target

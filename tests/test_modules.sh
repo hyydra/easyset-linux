@@ -32,12 +32,14 @@ echo "-- windows-update module"
 W_BIN="$SB/wbin"; W_DESK="$SB/wdesk"; W_SYS="$SB/wsys"
 EASYLINUX_TEST=1 EASYLINUX_BIN_DIR="$W_BIN" EASYLINUX_DESKTOP_DIR="$W_DESK" EASYLINUX_SYSTEMD_USER_DIR="$W_SYS" bash desktop/windows-update/install.sh >/dev/null 2>&1
 assert_file "$W_BIN/windows-update-gui.py" "gui binary installed"
+assert_file "$W_BIN/windows_update_core.py" "update logic installed"
 assert_file "$W_BIN/windows-update-listener.py" "listener binary installed"
 assert_file "$W_BIN/windows-update-agent.sh" "agent binary installed"
 assert_file "$W_DESK/windows-update.desktop" "desktop entry installed"
 assert_file "$W_SYS/windows-update-agent.service" "systemd user service installed"
 EASYLINUX_TEST=1 EASYLINUX_BIN_DIR="$W_BIN" EASYLINUX_DESKTOP_DIR="$W_DESK" EASYLINUX_SYSTEMD_USER_DIR="$W_SYS" bash desktop/windows-update/uninstall.sh >/dev/null 2>&1
 assert_no_file "$W_BIN/windows-update-gui.py" "uninstall removes gui"
+assert_no_file "$W_BIN/windows_update_core.py" "uninstall removes update logic"
 assert_no_file "$W_DESK/windows-update.desktop" "uninstall removes desktop entry"
 assert_no_file "$W_SYS/windows-update-agent.service" "uninstall removes systemd service"
 

@@ -15,6 +15,7 @@ if command -v systemctl >/dev/null 2>&1 && [ -z "${EASYLINUX_TEST:-}" ]; then
 fi
 
 rm -f "$SYSTEMD_USER_DIR/windows-update-agent.service"
+rm -f "$BIN_DIR/windows_update_core.py"
 rm -f "$BIN_DIR/windows-update-gui.py"
 rm -f "$BIN_DIR/windows-update-listener.py"
 rm -f "$BIN_DIR/windows-update-agent.sh"

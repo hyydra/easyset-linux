@@ -9,6 +9,7 @@ SYSTEMD_USER_DIR="${EASYLINUX_SYSTEMD_USER_DIR:-$HOME/.config/systemd/user}"
 echo "==> Installing Windows-style Update Manager..."
 mkdir -p "$BIN_DIR" "$DESKTOP_DIR" "$SYSTEMD_USER_DIR"
 
+install -m 644 "$SCRIPT_DIR/windows_update_core.py" "$BIN_DIR/windows_update_core.py"
 install -m 755 "$SCRIPT_DIR/windows-update-gui.py" "$BIN_DIR/windows-update-gui.py"
 install -m 755 "$SCRIPT_DIR/windows-update-listener.py" "$BIN_DIR/windows-update-listener.py"
 install -m 755 "$SCRIPT_DIR/windows-update-agent.sh" "$BIN_DIR/windows-update-agent.sh"
@@ -20,7 +21,9 @@ chmod +x "$DESKTOP_DIR/windows-update.desktop" "$DESKTOP_DIR/windows-update-slee
 cp "$SCRIPT_DIR/windows-update-agent.service" "$SYSTEMD_USER_DIR/windows-update-agent.service"
 if command -v systemctl >/dev/null 2>&1 && [ -z "${EASYLINUX_TEST:-}" ]; then
     systemctl --user daemon-reload || true
-    systemctl --user enable --now windows-update-agent.service || true
+    systemctl --user enable windows-update-agent.service || true
+    # restart, not just start: an older listener may still be running
+    systemctl --user restart windows-update-agent.service || true
 fi
 
 echo "[✓] Windows-style Update Manager installed."

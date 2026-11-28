@@ -1,333 +1,211 @@
 #!/usr/bin/env python3
-"""
-EasyLinux - Ultra Minimalist Update Screen
-Displays ONLY:
- - Spinner
- - "Frissítés"
- - "XX%"
-"""
+"""easyset update manager window.
 
-import sys
+Asks before checking, before installing and before restarting. It never restarts the
+computer by itself. The safe button always has the keyboard focus.
+"""
+import argparse
+import fcntl
 import os
-import time
-import threading
 import subprocess
-import re
+import sys
+import threading
+
+sys.dont_write_bytecode = True
+import windows_update_core as core
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gtk, Gdk, GLib
-
-STATE_FILE = os.path.expanduser("~/.local/share/windows-update-state.json")
-LOG_FILE = os.path.expanduser("~/.local/share/windows-update.log")
+from gi.repository import Gdk, GLib, Gtk
 
 CSS_DATA = b"""
-window {
-    background: radial-gradient(circle at center, #005a9e 0%, #001f3f 100%);
-    color: #ffffff;
-    font-family: 'Segoe UI', 'Ubuntu', 'Cantarell', 'Sans-Serif';
-}
-
-.title-text {
-    font-size: 48px;
-    font-weight: 600;
-    color: #ffffff;
-    margin-bottom: 8px;
-}
-
-.pct-text {
-    font-size: 36px;
-    font-weight: 400;
-    color: #e2e8f0;
-    margin-bottom: 24px;
-}
-
-progressbar trough {
-    background-color: rgba(255, 255, 255, 0.15);
-    border-radius: 6px;
-    min-height: 8px;
-}
-
-progressbar progress {
-    background: #ffffff;
-    border-radius: 6px;
-    min-height: 8px;
-}
-
-.btn-action {
-    background: #ffffff;
-    color: #005a9e;
-    font-weight: bold;
-    font-size: 16px;
-    border-radius: 6px;
-    padding: 12px 32px;
-    border: none;
-    margin-top: 24px;
-}
-.btn-action:hover {
-    background: #e2e8f0;
-}
+window { background: radial-gradient(circle at center, #005a9e 0%, #001f3f 100%); color: #ffffff; }
+.title-text { font-size: 36px; font-weight: 600; color: #ffffff; }
+.body-text { font-size: 16px; color: #e2e8f0; }
+progressbar trough { background-color: rgba(255, 255, 255, 0.15); min-height: 8px; }
+progressbar progress { background: #ffffff; min-height: 8px; }
+button.btn-action { background: #ffffff; color: #005a9e; font-weight: bold; padding: 10px 24px; }
+button.btn-action label { color: #005a9e; }
+button.btn-action:focus { outline: 3px solid #7dd3fc; outline-offset: 2px; }
 """
 
-class WindowsUpdateWindow(Gtk.Window):
-    def __init__(self, is_fullscreen=True, reason="manual"):
-        super().__init__(title="Frissítés")
-        self.set_default_size(800, 500)
+
+class UpdateWindow(Gtk.Window):
+    def __init__(self, fullscreen=False, automatic=False, then_sleep=False):
+        super().__init__(title="Windows Update")
+        self.set_default_size(720, 480)
         self.set_position(Gtk.WindowPosition.CENTER)
-        self.is_fullscreen = is_fullscreen
-        if self.is_fullscreen:
+        self.then_sleep = then_sleep
+        self.busy = False
+        if automatic:
+            self.set_focus_on_map(False)   # do not take keystrokes meant for another window
+        if fullscreen:
             self.fullscreen()
-
-        self.reason = reason
-        self.total_packages = 0
-        self.reboot_needed = False
-
-        self.setup_ui()
-        self.start_worker_thread()
-
-    def setup_ui(self):
-        style_provider = Gtk.CssProvider()
-        style_provider.load_from_data(CSS_DATA)
-        Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(),
-            style_provider,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
-
-        main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
-        main_box.set_valign(Gtk.Align.CENTER)
-        main_box.set_halign(Gtk.Align.CENTER)
-        main_box.set_margin_top(60)
-        main_box.set_margin_bottom(60)
-        main_box.set_margin_start(60)
-        main_box.set_margin_end(60)
-        self.add(main_box)
-
-        # Center Spinner / Icon
-        self.icon_label = Gtk.Label()
-        self.icon_label.set_no_show_all(True)
-        main_box.pack_start(self.icon_label, False, False, 0)
-
-        self.spinner = Gtk.Spinner()
-        self.spinner.set_size_request(80, 80)
-        self.spinner.start()
-        main_box.pack_start(self.spinner, False, False, 16)
-
-        # "Frissítés"
-        self.title_label = Gtk.Label(label="Frissítés")
-        self.title_label.get_style_context().add_class("title-text")
-        main_box.pack_start(self.title_label, False, False, 0)
-
-        # "XX%"
-        self.pct_label = Gtk.Label(label="0%")
-        self.pct_label.get_style_context().add_class("pct-text")
-        main_box.pack_start(self.pct_label, False, False, 0)
-
-        # Minimal progress bar
-        self.progress_bar = Gtk.ProgressBar()
-        self.progress_bar.set_size_request(420, 8)
-        self.progress_bar.set_fraction(0.02)
-        main_box.pack_start(self.progress_bar, False, False, 8)
-
-        # Action Button (only on finish if reboot required)
-        self.btn_action = Gtk.Button(label="Újraindítás")
-        self.btn_action.get_style_context().add_class("btn-action")
-        self.btn_action.set_no_show_all(True)
-        self.btn_action.connect("clicked", self.on_action_clicked)
-        main_box.pack_start(self.btn_action, False, False, 10)
-
-    def update_progress(self, pct, fraction=None):
-        def _do():
-            self.pct_label.set_text(f"{pct}%")
-            if fraction is not None:
-                self.progress_bar.set_fraction(min(1.0, max(0.0, fraction)))
-        GLib.idle_add(_do)
-
-    def on_action_clicked(self, btn):
-        if self.reboot_needed:
-            subprocess.run(["systemctl", "reboot"], check=False)
+        self.connect("delete-event", lambda *_: self.busy)   # cannot be closed mid-install
+        self.connect("destroy", Gtk.main_quit)
+        self.build()
+        if automatic:
+            self.work("Looking for updates...", core.plan, self.show_plan)
         else:
-            Gtk.main_quit()
+            self.show_page("Check for updates?",
+                           "Your password is needed to refresh the list of updates. "
+                           "Nothing is installed until you agree.",
+                           ("Not now", self.close_window), ("Check for updates", self.start_check))
 
-    def start_worker_thread(self):
-        worker = threading.Thread(target=self.run_update_logic, daemon=True)
-        worker.start()
+    def build(self):
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS_DATA)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20, margin=40)
+        box.set_valign(Gtk.Align.CENTER)
+        self.add(box)
+        self.title_label = Gtk.Label()
+        self.title_label.get_style_context().add_class("title-text")
+        self.body_label = Gtk.Label(wrap=True, max_width_chars=64, justify=Gtk.Justification.CENTER)
+        self.body_label.get_style_context().add_class("body-text")
+        self.progress = Gtk.ProgressBar()
+        self.buttons = Gtk.Box(spacing=16)
+        self.buttons.set_halign(Gtk.Align.CENTER)
+        for widget in (self.title_label, self.body_label, self.progress, self.buttons):
+            box.pack_start(widget, False, False, 0)
+        box.show_all()
+        GLib.timeout_add(120, self.pulse)
 
-    def run_update_logic(self):
-        # 1. Wait for network quietly
-        waited = 0
-        while True:
-            res = subprocess.run(["ping", "-c", "1", "-W", "2", "1.1.1.1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if res.returncode == 0:
-                break
-            time.sleep(2)
-            waited += 2
-            if waited >= 30:
-                self.show_completion(success=False, error_msg="Nincs hálózat")
-                return
+    def pulse(self):
+        if self.busy:
+            self.progress.pulse()
+        return True
 
-        self.update_progress(10, 0.10)
+    def show_page(self, title, body, *actions):
+        """Show a message. The first action is the safe one and gets the focus."""
+        self.title_label.set_text(title)
+        self.body_label.set_text(body)
+        self.progress.set_visible(self.busy)
+        for child in self.buttons.get_children():
+            child.destroy()
+        for index, (label, callback) in enumerate(actions):
+            button = Gtk.Button(label=label)
+            button.get_style_context().add_class("btn-action")
+            button.connect("clicked", lambda _b, cb=callback: cb())
+            self.buttons.pack_start(button, False, False, 0)
+            button.show()
+            if index == 0:
+                button.grab_focus()
 
-        # 2. Refresh APT index
-        subprocess.run(
-            ["sudo", "-n", "apt-get", "-o", "DPkg::Lock::Timeout=60", "update"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        )
+    def work(self, title, func, done, body=""):
+        """Run func in a thread, then done(result) in the GTK thread."""
+        self.busy = True
+        self.show_page(title, body)
 
-        self.update_progress(25, 0.25)
+        def finish(callback, value):
+            self.busy = False
+            callback(value)
+            return False
 
-        # 3. Check upgradable count
-        upgradable_proc = subprocess.run(
-            ["apt", "list", "--upgradable"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True
-        )
-        upgradable_lines = [
-            l for l in upgradable_proc.stdout.splitlines()
-            if l and not l.startswith("Listing") and not l.startswith("Keresés")
-        ]
-        self.total_packages = len(upgradable_lines)
-
-        if self.total_packages == 0:
-            self.show_completion(success=True, no_updates=True)
-            return
-
-        current_kernel = subprocess.check_output(["uname", "-r"], text=True).strip()
-        target_kernel = "new-kernel" if any("linux-" in l for l in upgradable_lines) else ""
-
-        try:
-            with open(STATE_FILE, "w") as sf:
-                sf.write(f'{{\n  "status": "UPDATING",\n  "started_at": "{time.strftime("%Y-%m-%dT%H:%M:%S")}",\n  "package_count": {self.total_packages},\n  "original_kernel": "{current_kernel}",\n  "target_kernel": "{target_kernel}"\n}}\n')
-        except Exception:
-            pass
-
-        self.update_progress(35, 0.35)
-
-        # 4. Perform dist-upgrade
-        upgrade_cmd = [
-            "sudo", "-n", "apt-get",
-            "-o", "DPkg::Lock::Timeout=120",
-            "-o", "APT::Keep-Downloaded-Packages=false",
-            "-y", "dist-upgrade"
-        ]
-        env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
-
-        upgrade_proc = subprocess.Popen(
-            upgrade_cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            env=env
-        )
-
-        pkg_pattern = re.compile(r"(Get:\d+|Preparing to unpack|Unpacking|Setting up)\s+")
-        processed_count = 0
-
-        for line in upgrade_proc.stdout:
-            if pkg_pattern.search(line):
-                processed_count += 1
-                if self.total_packages > 0:
-                    fraction = 0.35 + (0.58 * (min(processed_count, self.total_packages * 2) / (self.total_packages * 2)))
-                else:
-                    fraction = 0.60
-                pct = int(fraction * 100)
-                self.update_progress(pct, fraction)
-
-        upgrade_proc.wait()
-
-        # 5. Flatpaks
-        if subprocess.run(["which", "flatpak"], stdout=subprocess.DEVNULL).returncode == 0:
-            self.update_progress(95, 0.95)
-            subprocess.run(["flatpak", "update", "-y"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-        # 6. Check results
-        if upgrade_proc.returncode != 0:
-            # Auto rollback
-            self.update_ui_error("Visszaállítás")
-            subprocess.run(["sudo", "-n", "dpkg", "--configure", "-a"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.run(["sudo", "-n", "apt-get", "-f", "install", "-y"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
+        def target():
             try:
-                with open(STATE_FILE, "r") as sf:
-                    s = sf.read()
-                s = s.replace('"status": "UPDATING"', '"status": "INSTALL_FAILED_ROLLEDBACK"')
-                with open(STATE_FILE, "w") as sf:
-                    sf.write(s)
-            except Exception:
-                pass
-
-            self.show_completion(success=False, error_msg="Hiba")
-            return
-
-        # SUCCESS
-        self.update_progress(100, 1.0)
-        self.reboot_needed = os.path.exists("/var/run/reboot-required")
-
-        try:
-            with open(STATE_FILE, "r") as sf:
-                s = sf.read()
-            status_text = "PENDING_BOOT_VERIFICATION" if self.reboot_needed else "COMPLETED"
-            s = s.replace('"status": "UPDATING"', f'"status": "{status_text}"')
-            with open(STATE_FILE, "w") as sf:
-                sf.write(s)
-        except Exception:
-            pass
-
-        self.show_completion(success=True, reboot=self.reboot_needed)
-
-    def update_ui_error(self, title):
-        def _do():
-            self.title_label.set_text(title)
-        GLib.idle_add(_do)
-
-    def show_completion(self, success=True, reboot=False, error_msg=None, no_updates=False):
-        def _do():
-            self.spinner.stop()
-            self.spinner.hide()
-            self.icon_label.show()
-
-            if success:
-                self.icon_label.set_markup("<span font='48' foreground='#ffffff'>✓</span>")
-                if reboot:
-                    self.title_label.set_text("Újraindítás...")
-                    self.pct_label.set_text("100%")
-                    self.countdown = 3
-                    def _reboot_tick():
-                        if self.countdown > 0:
-                            self.pct_label.set_text(f"{self.countdown}")
-                            self.countdown -= 1
-                            return True
-                        else:
-                            subprocess.run(["systemctl", "reboot"], check=False)
-                            return False
-                    GLib.timeout_add_seconds(1, _reboot_tick)
-                else:
-                    self.title_label.set_text("Kész")
-                    self.pct_label.set_text("100%")
-                    GLib.timeout_add_seconds(3, Gtk.main_quit)
+                result = func()
+            except core.Cancelled as e:
+                GLib.idle_add(finish, self.show_cancelled, str(e))
+            except core.UpdateError as e:
+                GLib.idle_add(finish, self.show_error, str(e))
+            except Exception as e:   # never leave the window stuck as "busy"
+                core.log(f"Unexpected error: {e!r}")
+                GLib.idle_add(finish, self.show_error, f"Unexpected error: {e}")
             else:
-                self.icon_label.set_markup("<span font='48' foreground='#fca5a5'>⚠</span>")
-                self.title_label.set_text("Visszaállítás")
-                self.pct_label.set_text(error_msg or "Hiba")
-                self.btn_action.set_label("Bezárás")
-                self.btn_action.show()
+                GLib.idle_add(finish, done, result)
+        threading.Thread(target=target, daemon=True).start()
 
-        GLib.idle_add(_do)
+    def close_window(self):
+        self.destroy()
+
+    def start_check(self):
+        def check():
+            core.refresh()
+            return core.plan()
+        self.work("Checking for updates...", check, self.show_plan)
+
+    def show_plan(self, packages):
+        if not packages:
+            if self.then_sleep:
+                self.suspend()
+            else:
+                self.show_page("Up to date", "No package updates are available to install.",
+                               ("Close", self.close_window))
+            return
+        count = len(packages)
+        names = ", ".join(packages[:12]) + (f" and {count - 12} more" if count > 12 else "")
+        self.show_page(f"Install {count} package update{'s' if count != 1 else ''}?",
+                       f"{names}\n\nNo packages will be removed. Flatpak apps are updated too. "
+                       "Your password is needed. You will be asked before any restart.",
+                       ("Not now", self.close_window),
+                       ("Install", lambda: self.start_install(count)))
+
+    def start_install(self, count):
+        self.work("Installing updates...", lambda: core.install(count), self.show_result,
+                  "Keep the computer turned on. You can keep working.")
+
+    def show_result(self, result):
+        note = "" if result["flatpak_ok"] else (
+            "\n\nFlatpak apps could not be updated. Details: " + core.LOG_FILE)
+        if self.then_sleep and not note:
+            self.suspend()
+        elif result["restart"]:
+            self.show_page("Restart needed", "The package updates are installed. Save your work "
+                           "before you restart, or restart later." + note,
+                           ("Later", self.close_window), ("Restart now", self.restart))
+        else:
+            self.show_page("Package updates installed", "No restart is needed." + note,
+                           ("Close", self.close_window))
+
+    def show_cancelled(self, message):
+        self.show_page("No updates were installed", message, ("Close", self.close_window))
+
+    def show_error(self, message):
+        self.show_page("Something went wrong", f"{message}\n\nLog: {core.LOG_FILE}",
+                       ("Close", self.close_window))
+
+    def systemctl(self, verb):
+        try:
+            p = subprocess.run(["systemctl", verb], capture_output=True, text=True, check=False)
+            error = p.stderr.strip() if p.returncode else None
+        except OSError as e:
+            error = str(e)
+        if error is None:
+            self.close_window()
+        else:
+            self.show_error(f"Could not {verb}: {error or 'unknown error'}")
+
+    def restart(self):
+        self.systemctl("reboot")
+
+    def suspend(self):
+        self.systemctl("suspend")
+
 
 def main():
-    reason = "manual"
-    fullscreen = True
+    parser = argparse.ArgumentParser(description="easyset update manager")
+    parser.add_argument("--fullscreen", action="store_true")
+    parser.add_argument("--windowed", action="store_true", help="default; kept for old launchers")
+    parser.add_argument("--automatic", action="store_true", help="opened by the listener")
+    parser.add_argument("--then-sleep", action="store_true", help="suspend after a successful update")
+    args = parser.parse_args()
 
-    for arg in sys.argv[1:]:
-        if arg == "--windowed":
-            fullscreen = False
-        elif arg.startswith("--reason="):
-            reason = arg.split("=", 1)[1]
+    os.makedirs(core.DATA_DIR, exist_ok=True)
+    lock = open(os.path.join(core.DATA_DIR, "windows-update.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        if not args.automatic:
+            core.notify("Windows Update", "The update window is already open.")
+        return
 
-    win = WindowsUpdateWindow(is_fullscreen=fullscreen, reason=reason)
-    win.connect("destroy", Gtk.main_quit)
-    win.show_all()
+    window = UpdateWindow(args.fullscreen and not args.windowed, args.automatic, args.then_sleep)
+    window.show()
     Gtk.main()
+
 
 if __name__ == "__main__":
     main()
