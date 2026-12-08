@@ -13,6 +13,6 @@ easyset linux (command `easyset`, repo `hyydra/easyset-linux`) sets up a Linux d
 ## Rules
 - Root steps go through the graphical admin prompt (polkit, `pkexec`) or `sudo` typed by the user. Never set up passwordless sudo for yourself.
 - Only verified sources: the distribution's official archive, verified snaps, LVFS firmware. No third-party snaps, PPAs, curl|sh.
-- Firmware is never flashed automatically (`easyset --tbt-update` only on request).
+- Firmware is never flashed automatically (`easyset --tbt-update` and `easyset --me-update` only on request; the ME update reboots only after the user types REBOOT).
 - Everything in the repo is English. Run `bash tests/run.sh` before every push; tests are sandboxed and never touch the real /etc.
 - Measure, do not guess: when a hardware symptom is reported, read the kernel counters, logs and sysfs first (the X280 notes in hardware/thinkpad-x280/README.md show how).

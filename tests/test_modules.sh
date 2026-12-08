@@ -20,6 +20,36 @@ assert_contains "$SB/cfg/xfce4/helpers.rc" "TerminalEmulator=xfce4-terminal" "un
 assert_lacks "$SB/cfg/kitty/kitty.conf" "easylinux" "uninstall removes the include"
 assert_contains "$SB/cfg/kitty/kitty.conf" "font_size 12" "user's own kitty settings kept"
 
+echo "-- windows-clipboard: VS Code-family integrated terminal"
+rm -rf "$SB/cfg"; mkdir -p "$SB/cfg/xfce4" "$SB/cfg/Code - Insiders/User" "$SB/cfg/VSCodium"
+KB="$SB/cfg/Code - Insiders/User/keybindings.json"
+printf '// my bindings\n[\n    // save all\n    { "key": "ctrl+alt+s", "command": "workbench.action.files.saveAll" },\n]\n' > "$KB"
+PATH="$SB/bin:$PATH" bash desktop/windows-clipboard/install.sh >/dev/null 2>&1
+PATH="$SB/bin:$PATH" bash desktop/windows-clipboard/install.sh >/dev/null 2>&1
+assert_contains "$KB" "workbench.action.terminal.copySelection" "Insiders: Ctrl+C copies in the terminal"
+assert_contains "$KB" "terminalTextSelected" "Insiders: Ctrl+C copies only with a selection (else interrupt)"
+assert_contains "$KB" "workbench.action.terminal.paste" "Insiders: Ctrl+V pastes in the terminal"
+assert_eq "$(grep -c 'clipboard in the terminal (begin)' "$KB")" 1 "block added once (idempotent)"
+assert_contains "$KB" "// save all" "user's comments kept"
+assert_contains "$KB" "workbench.action.files.saveAll" "user's own bindings kept"
+assert_file "$KB.easylinux-bak" "backup of the user's keybindings saved"
+assert_file "$SB/cfg/VSCodium/User/keybindings.json" "VSCodium: keybindings created"
+assert_no_file "$SB/cfg/Code/User/keybindings.json" "editors that are not installed are left alone"
+python3 - "$KB" "$SB/cfg/VSCodium/User/keybindings.json" > "$SB/out" 2>&1 <<'PY'
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("v", "desktop/windows-clipboard/vscode-terminal.py")
+v = importlib.util.module_from_spec(spec); spec.loader.exec_module(v)
+for p in sys.argv[1:]:
+    print(len(json.loads(v.strip_jsonc(open(p).read()))))
+PY
+assert_eq "$(tr '\n' ' ' < "$SB/out")" "3 2 " "both files stay valid JSONC with the right number of bindings"
+printf '[ { "key": broken' > "$SB/cfg/VSCodium/User/keybindings.json"
+PATH="$SB/bin:$PATH" bash desktop/windows-clipboard/install.sh >/dev/null 2>&1
+assert_eq "$(cat "$SB/cfg/VSCodium/User/keybindings.json")" '[ { "key": broken' "a broken keybindings.json is left untouched"
+bash desktop/windows-clipboard/uninstall.sh >/dev/null 2>&1
+assert_lacks "$KB" "easylinux" "uninstall removes the block"
+assert_contains "$KB" "workbench.action.files.saveAll" "uninstall keeps the user's bindings"
+
 echo "-- missing kitty without package install: default terminal untouched"
 rm -rf "$SB/cfg"; mkdir -p "$SB/cfg/xfce4" "$SB/min"; printf 'TerminalEmulator=xfce4-terminal\n' > "$SB/cfg/xfce4/helpers.rc"
 # a PATH that has the basic tools but certainly no kitty, whatever is installed on this machine

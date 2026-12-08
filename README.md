@@ -39,6 +39,7 @@ easyset linux is built on top of **XFCE**: the look (theme, icons, panel, deskto
 #### Windows-style Clipboard (`desktop/windows-clipboard`)
 - `Ctrl+C` / `Ctrl+V` copy and paste everywhere, including the terminal; never Shift+Ctrl.
 - Uses the `kitty` terminal: selection + `Ctrl+C` copies, no selection + `Ctrl+C` still interrupts (also over ssh), like Windows Terminal.
+- The terminal inside VS Code, VS Code Insiders, VSCodium, Cursor and Antigravity behaves the same way (keybindings added as a marked block; removed by `desktop/windows-clipboard/uninstall.sh`).
 
 #### Yaru Theme (`desktop/theme`)
 - One consistent look instead of Xubuntu's mix of Greybird (flat grey GTK) and the plain Default window frame, which made dialogs look unpolished: Yaru for GTK and window frames (sized by screen DPI), elementary icons (official `elementary-icon-theme` package; Yaru icons if it is not installed), Noto Sans as the UI font: `easyset --theme` (per user, no root; part of `--user`).
@@ -78,6 +79,8 @@ easyset linux is built on top of **XFCE**: the look (theme, icons, panel, deskto
 - Touchpad resume reload hook after suspend.
 - Fixes for udev power rules, obsolete ALSA ioctls, and crash dump cleanup.
 - **Charging stops / charger not detected:** old Thunderbolt firmware (NVM 14.00). Fix: flash NVM 20.00 with `fwupd`. `easyset --tbt-check` warns about it (also at login); `sudo easyset --tbt-update` flashes it on request, never automatically. See [hardware/thinkpad-x280/README.md](hardware/thinkpad-x280/README.md#known-issue-charging-stops--charger-not-detected-thunderbolt-firmware).
+
+- **Intel ME firmware update with a guarded reboot:** `easyset --me-check` (read-only) checks the charger, battery, UEFI boot, EFI partition, fwupd's UEFI updater, Secure Boot, the GRUB menu and unconfirmed easyset changes, and shows the version LVFS offers. `easyset --me-update` stages the update with fwupd (without fwupd's own reboot), checks that it is really waiting for the next boot and that Ubuntu stays first in the boot order, and reboots only after you type `REBOOT`. Run it again after the reboot to see the result. On request only. See [hardware/thinkpad-x280/README.md](hardware/thinkpad-x280/README.md#intel-me-firmware-update-guarded-reboot).
 
 #### ThinkPad X280 Touchpad Full-Height Split (`hardware/thinkpad-x280`)
 - Fixes `libinput` issue where mid/top clicks on the right side register as left clicks.

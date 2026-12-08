@@ -38,7 +38,14 @@ if ! grep -qxF "$INCLUDE_LINE" "$KITTY_DIR/kitty.conf"; then
 fi
 echo "[✓] kitty: Ctrl+C = copy-or-interrupt, Ctrl+V = paste ($KITTY_DIR/easylinux.conf)"
 
-# 2. make kitty the default terminal - only if it really is installed
+# 2. the terminal built into VS Code-family editors (same behaviour as kitty)
+if command -v python3 >/dev/null 2>&1; then
+    python3 "$SCRIPT_DIR/vscode-terminal.py" --add || echo "[!] VS Code terminal keybindings not applied"
+else
+    echo "[skip] python3 not found: VS Code terminal keybindings not applied"
+fi
+
+# 3. make kitty the default terminal - only if it really is installed
 if install_kitty && command -v kitty >/dev/null 2>&1; then
     if command -v xfce4-session >/dev/null 2>&1 || [ -d "$(dirname "$HELPERS")" ]; then
         mkdir -p "$(dirname "$HELPERS")"

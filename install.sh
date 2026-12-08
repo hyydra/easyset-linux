@@ -179,6 +179,12 @@ else
         --tbt-update)
             as_root bash "$ROOT_DIR/hardware/thinkpad-x280/check-thunderbolt-firmware.sh" --update
             ;;
+        --me-check)     # read-only
+            bash "$ROOT_DIR/hardware/thinkpad-x280/update-intel-me.sh" --check
+            ;;
+        --me-update)    # only on request; never part of --user, --system or --all
+            bash "$ROOT_DIR/hardware/thinkpad-x280/update-intel-me.sh" --update
+            ;;
         --kbd-backlight)
             bash "$ROOT_DIR/desktop/kbd-backlight/install.sh"
             ;;
@@ -241,7 +247,7 @@ else
             as_root bash "$ROOT_DIR/safety/easylinux-rollback.sh" "$@"
             ;;
         *)
-            echo "Usage: ${PROG##*/} [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --tbt-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
+            echo "Usage: ${PROG##*/} [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --tbt-update | --me-check | --me-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
             exit 1
             ;;
     esac
