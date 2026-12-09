@@ -21,6 +21,7 @@ fi
 [ -x "$BASE/panel-look.sh" ] && bash "$BASE/panel-look.sh" >/dev/null 2>&1 || true
 [ -x "$BASE/desktop-layout.sh" ] && bash "$BASE/desktop-layout.sh" >/dev/null 2>&1 || true
 [ -x "$BASE/start-menu/install.sh" ] && bash "$BASE/start-menu/install.sh" >/dev/null 2>&1 || true
+[ -x "$BASE/spellcheck-off.sh" ] && bash "$BASE/spellcheck-off.sh" >/dev/null 2>&1 || true
 
 # refresh theme (keeps mode/accent)
 BIN="${HOME}/.local/bin/easylinux-theme"
