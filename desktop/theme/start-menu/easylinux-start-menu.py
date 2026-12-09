@@ -219,6 +219,7 @@ class StartMenu(Gtk.Window):
         self.set_keep_above(True)
         self.set_type_hint(Gdk.WindowTypeHint.POPUP_MENU)
         self.set_resizable(False)
+        self.set_keep_above(False)          # do not sit above the panel
         self.set_title('easyset Start')
         self.apps = load_apps()
         self.conf = load_conf()
@@ -473,11 +474,30 @@ class StartMenu(Gtk.Window):
         screen, x, y = pointer.get_position()
         monitor = display.get_monitor_at_point(x, y)
         geo = monitor.get_geometry()
+
+        # Panel height — use xfconf (xfce4-panel default is 56)
+        try:
+            import subprocess
+            pf = subprocess.run(
+                ['xfconf-query', '-c', 'xfce4-panel', '-p', '/panels/0/panel-size',
+                 '-n', '-t', 'int', '--'],
+                capture_output=True, text=True, timeout=3
+            )
+            panel_h = int(pf.stdout.strip()) if pf.returncode == 0 else 56
+        except Exception:
+            panel_h = 56
+        panel_h += 8   # small gap
+
         w, h = 700, 620
-        # bottom-left with margin, above panel
+        # Clamp Y so the bottom edge never goes into the panel zone
+        max_py = geo.y + geo.height - panel_h - h
         px = geo.x + 16
-        py = geo.y + geo.height - h - 56
-        if py < geo.y + 10: py = geo.y + 10
+        py = max_py
+        if py < geo.y + 10:
+            py = geo.y + 10
+        # Also clamp X so it stays on-screen
+        if px + w > geo.x + geo.width:
+            px = geo.x + geo.width - w
         self.set_default_size(w, h)
         self.move(px, py)
 
