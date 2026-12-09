@@ -24,10 +24,11 @@ WEATHER="${EASYLINUX_WEATHER_ICONS:-/usr/share/xfce4/weather/icons}"
 SIZE=48; ICON_SIZE=32; TRAY_ICON_SIZE=22
 q() { xfconf-query -c xfce4-panel "$@"; }
 
-# start menu height: as tall as fits above the bar (screen height - bar - a margin), 400..800 px
+# start menu: spacious, fits above the bar (screen height - bar - margin)
 screen_h="$(xdpyinfo 2>/dev/null | sed -n 's/.*dimensions: *[0-9]*x\([0-9]*\) pixels.*/\1/p' | head -1 || true)"
-MENU_H=$(( ${screen_h:-0} > 0 ? screen_h - SIZE - 40 : 640 ))
-[ "$MENU_H" -lt 400 ] && MENU_H=400; [ "$MENU_H" -gt 800 ] && MENU_H=800
+MENU_H=$(( ${screen_h:-0} > 0 ? screen_h - SIZE - 40 : 700 ))
+[ "$MENU_H" -lt 560 ] && MENU_H=560; [ "$MENU_H" -gt 860 ] && MENU_H=860
+MENU_W=820
 CSS_BEGIN="/* easylinux-whisker: start menu without the dark outline */"
 CSS_END="/* end easylinux-whisker */"
 
@@ -46,7 +47,16 @@ panel_running() { pgrep -x xfce4-panel >/dev/null 2>&1 && [ -z "${ES_TEST:-}" ];
 
 # every xfconf property this script writes: "path<TAB>type<TAB>value"
 writes() {
-    local panel id
+    local panel id panel_dark
+    panel_dark="${EASYLINUX_PANEL_DARK:-}"
+    if [ -z "$panel_dark" ]; then
+        panel_dark=false
+        case "$(xfconf-query -c xsettings -p /Net/ThemeName 2>/dev/null || true)" in
+            *-dark*|*Dark*) panel_dark=true ;;
+        esac
+    fi
+    printf '/panels/dark-mode	bool	%s
+' "$panel_dark"
     for panel in $(panel_paths); do
         printf '%s/size\tuint\t%s\n' "$panel" "$SIZE"
         printf '%s/icon-size\tuint\t%s\n' "$panel" "$ICON_SIZE"
@@ -55,11 +65,35 @@ writes() {
     for id in $(plugin_ids tasklist); do printf '/plugins/plugin-%s/show-handle\tbool\tfalse\n' "$id"; done
     for id in $(plugin_ids whiskermenu); do
         printf '/plugins/plugin-%s/menu-height\tint\t%s\n' "$id" "$MENU_H"
-        printf '/plugins/plugin-%s/menu-width\tint\t480\n' "$id"
+        printf '/plugins/plugin-%s/menu-width\tint\t%s\n' "$id" "$MENU_W"
         printf '/plugins/plugin-%s/show-button-title\tbool\ttrue\n' "$id"
         printf '/plugins/plugin-%s/button-title\tstring\tStart\n' "$id"
         printf '/plugins/plugin-%s/show-button-icon\tbool\ttrue\n' "$id"
         printf '/plugins/plugin-%s/button-icon\tstring\teasylinux-start\n' "$id"
+        # spacious layout: top icon-only category strip, power/commands at bottom
+        printf '/plugins/plugin-%s/position-categories-horizontal\tbool\ttrue\n' "$id"
+        printf '/plugins/plugin-%s/position-categories-alternate\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/category-show-name\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/category-icon-size\tint\t2\n' "$id"
+        printf '/plugins/plugin-%s/launcher-icon-size\tint\t1\n' "$id"
+        printf '/plugins/plugin-%s/view-mode\tint\t1\n' "$id"
+        printf '/plugins/plugin-%s/hover-switch-category\tbool\ttrue\n' "$id"
+        printf '/plugins/plugin-%s/position-search-alternate\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/position-commands-alternate\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/position-profile-alternate\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/launcher-show-description\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/launcher-show-tooltip\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/show-command-settings\tbool\ttrue\n' "$id"
+        printf '/plugins/plugin-%s/show-command-lockscreen\tbool\ttrue\n' "$id"
+        printf '/plugins/plugin-%s/show-command-logout\tbool\ttrue\n' "$id"
+        printf '/plugins/plugin-%s/show-command-restart\tbool\ttrue\n' "$id"
+        printf '/plugins/plugin-%s/show-command-shutdown\tbool\ttrue\n' "$id"
+        printf '/plugins/plugin-%s/show-command-suspend\tbool\ttrue\n' "$id"
+        printf '/plugins/plugin-%s/show-command-switchuser\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/show-command-hibernate\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/show-command-menueditor\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/show-command-profile\tbool\tfalse\n' "$id"
+        printf '/plugins/plugin-%s/confirm-session-command\tbool\ttrue\n' "$id"
     done
     for id in $(plugin_ids clock); do
         printf '/plugins/plugin-%s/mode\tuint\t2\n' "$id"
@@ -146,7 +180,7 @@ if [ -n "$actions" ]; then
         set_panel_ids "$panel" "${keep[@]}"
     done
 fi
-# the show-desktop button goes to the far right of the bar, after the layout indicator
+# the show-desktop button stays at the far right of the bar (and nothing may sit after it)
 sd="$(plugin_ids showdesktop | paste -sd' ')"
 if [ -n "$sd" ]; then
     for panel in $(panel_paths); do
@@ -184,13 +218,13 @@ if ! grep -qF "easylinux-panel-padding" "$GTK_CSS"; then
 /* end easylinux-panel-padding */
 EOF
 fi
-if [ "$stopped" = 0 ] && panel_running; then (setsid xfce4-panel -r >/dev/null 2>&1 &); fi
+if [ -z "${ES_NO_RESTART:-}" ] && [ "$stopped" = 0 ] && panel_running; then (setsid xfce4-panel -r >/dev/null 2>&1 &); fi
 
 # Wi-Fi: nm-applet in indicator mode, icons from the icon theme
 if [ -f /etc/xdg/autostart/nm-applet.desktop ]; then
     mkdir -p "$(dirname "$AUTOSTART")"
     sed 's|^Exec=nm-applet.*|Exec=nm-applet --indicator|' /etc/xdg/autostart/nm-applet.desktop > "$AUTOSTART"
-    if pgrep -x nm-applet >/dev/null 2>&1 && [ -z "${ES_TEST:-}" ]; then
+    if [ -z "${ES_NO_RESTART:-}" ] && pgrep -x nm-applet >/dev/null 2>&1 && [ -z "${ES_TEST:-}" ]; then
         pkill -x nm-applet || true; (setsid nm-applet --indicator >/dev/null 2>&1 &)
     fi
 fi

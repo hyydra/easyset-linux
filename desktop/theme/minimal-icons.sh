@@ -22,6 +22,12 @@ fi
 
 echo "==> Minimalist icons"
 command -v python3 >/dev/null 2>&1 || { echo "[skip] python3 not found"; exit 0; }
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MAKE="$SELF_DIR/make-icons.py"
+if [ ! -f "$MAKE" ]; then
+    echo "[skip] make-icons.py not found next to script (needed to build icon theme)"
+    exit 0
+fi
 rm -rf "$DIR"; mkdir -p "$DIR/status/scalable" "$DIR/status/symbolic" "$DIR/places/scalable" "$DIR/devices/scalable"
 
 python3 -I - "$DIR" <<'PY'
@@ -74,9 +80,8 @@ write("symbolic", "battery-missing-symbolic", svg(0, False, True, missing=True))
 PY
 
 # the outline icon set (apps, places, devices, tray, battery names): one scalable directory
-SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$DIR/scalable"
-python3 -I "$SELF_DIR/make-icons.py" "$DIR" >/dev/null
+python3 -I "$MAKE" "$DIR" >/dev/null
 
 cat > "$DIR/index.theme" <<EOF
 [Icon Theme]

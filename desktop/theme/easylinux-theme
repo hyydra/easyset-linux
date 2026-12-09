@@ -4,6 +4,7 @@
 #   light | dark      switch now and stay there (automatic switching off)
 #   toggle            flip light <-> dark and stay there
 #   auto              switch by time of day (LIGHT_AT / DARK_AT in the config) from now on
+#   accent <name>     set global accent color (Yaru variants + GTK4 accent-color) and keep it
 #   --timer           what the systemd timer runs: apply the schedule only when MODE=auto
 #   refresh           re-apply the current look (after the icon set changed)
 #   status            print mode and current look
@@ -11,13 +12,13 @@ CONF="${XDG_CONFIG_HOME:-$HOME/.config}/easylinux/theme.conf"
 THEMES="${EASYLINUX_THEMES_DIR:-/usr/share/themes}"
 ICONS="${EASYLINUX_ICONS_DIR:-/usr/share/icons}"
 
-MODE=auto; LIGHT_AT=07:00; DARK_AT=19:00
+MODE=auto; LIGHT_AT=07:00; DARK_AT=19:00; ACCENT=#8B7CFF
 [ -r "$CONF" ] && . "$CONF"
 
 save_conf() {
     mkdir -p "$(dirname "$CONF")"
-    printf '# easylinux theme: MODE=auto|light|dark; auto switches at these times (HH:MM)\nMODE=%s\nLIGHT_AT=%s\nDARK_AT=%s\n' \
-        "$MODE" "$LIGHT_AT" "$DARK_AT" > "$CONF"
+    printf '# easylinux theme: MODE=auto|light|dark; auto switches at these times (HH:MM)\n# ACCENT: named (default|blue|teal|green|yellow|orange|red|pink|purple|slate|brown) or a hex color like #8B7CFF\nMODE=%s\nLIGHT_AT=%s\nDARK_AT=%s\nACCENT=%s\n' \
+        "$MODE" "$LIGHT_AT" "$DARK_AT" "$ACCENT" > "$CONF"
 }
 minutes() { h=${1%%:*}; m=${1##*:}; echo $(( ${h#0} * 60 + ${m#0} )); }
 current() { case "$(xfconf-query -c xsettings -p /Net/ThemeName 2>/dev/null)" in *-dark) echo dark ;; *) echo light ;; esac; }
@@ -27,23 +28,120 @@ scheduled() {
     if [ "$n" -ge "$l" ] && [ "$n" -lt "$d" ]; then echo light; else echo dark; fi
 }
 
+is_hex_accent() {
+    case "${1:-}" in \#??????|\#???????) return 0 ;; *) return 1 ;; esac
+}
+
+closest_gsettings_accent() {
+    # map to the closest libadwaita named accent
+    a="${1:-default}"
+    case "$a" in
+        \#*) echo "purple" ;;
+        default|"") echo "orange" ;;
+        blue|teal|green|yellow|orange|red|pink|purple|slate|brown) echo "$a" ;;
+        *) echo "blue" ;;
+    esac
+}
+
+closest_yaru_accent() {
+    # map accent (named or hex) to closest installed Yaru variant name
+    a="${1:-default}"
+    case "$a" in
+        default|"") echo "" ;;
+        blue|teal|green|yellow|orange|red|pink|purple|magenta|sage|olive|prussiangreen|wartybrown|bark) echo "$a" ;;
+        \#*)
+            # rough heuristic for common picks
+            case "$a" in
+                \#8B7CFF|\#7C6CFF|\#7B6CFF|\#6C5CE7|\#8A7CFF|\#A78BFA) echo "purple" ;;
+                *) echo "purple" ;;
+            esac
+            ;;
+        *) echo "" ;;
+    esac
+}
+
+yaru_theme() {   # $1 = light|dark
+    suffix=""; [ "$1" = dark ] && suffix="-dark"
+    accent="${ACCENT:-default}"
+    case "$accent" in default|"") accent="";; esac
+    base="Yaru"
+    if [ -n "$accent" ]; then
+        named="$(closest_yaru_accent "$accent")"
+        if [ -n "$named" ]; then
+            candidate="Yaru-$named"
+            if [ -d "$THEMES/$candidate$suffix/gtk-3.0" ] || [ -d "$THEMES/$candidate/gtk-3.0" ]; then
+                base="$candidate"
+            fi
+        fi
+    fi
+    echo "$base$suffix|$base"
+}
+
+write_settings_ini() {   # $1 = file $2 = gtk-theme $3 = icon-theme $4 = prefer-dark (true/false)
+    f="$1"; gtk="$2"; icons="$3"; dark="$4"
+    mkdir -p "$(dirname "$f")"
+    # preserve other keys by rewriting only known keys (simple approach: regenerate managed file)
+    tmp="$f.easylinux.tmp"
+    {
+        echo "[Settings]"
+        echo "gtk-theme-name=$gtk"
+        [ -n "$icons" ] && echo "gtk-icon-theme-name=$icons"
+        echo "gtk-application-prefer-dark-theme=$dark"
+        # keep font if xfconf has it
+        font="$(xfconf-query -c xsettings -p /Gtk/FontName 2>/dev/null || true)"
+        [ -n "$font" ] && echo "gtk-font-name=$font"
+    } > "$tmp"
+    mv "$tmp" "$f"
+}
+
+write_gtk_css() {   # $1 = file $2 = accent hex or empty
+    f="$1"; accent="$2"
+    mkdir -p "$(dirname "$f")"
+    begin="/* EASYSET_ACCENT_BEGIN */"
+    end="/* EASYSET_ACCENT_END */"
+    block=""
+    if [ -n "$accent" ]; then
+        block="$begin
+@define-color accent_bg_color ${accent};
+@define-color accent_fg_color #ffffff;
+@define-color accent_color ${accent};
+@define-color theme_selected_bg_color ${accent};
+@define-color theme_selected_fg_color #ffffff;
+selection { background-color: ${accent}; color: #ffffff; }
+$end"
+    fi
+    if [ -f "$f" ]; then
+        # remove old managed block
+        awk -v b="$begin" -v e="$end" 'BEGIN{skip=0} index($0,b){skip=1;next} index($0,e){skip=0;next} !skip{print}' "$f" > "$f.easylinux.tmp"
+        mv "$f.easylinux.tmp" "$f"
+    fi
+    if [ -n "$block" ]; then
+        printf '\n%s\n' "$block" >> "$f"
+    fi
+}
+
 apply() {   # $1 = light|dark
     suffix=""; [ "$1" = dark ] && suffix="-dark"
+    pair="$(yaru_theme "$1")"
+    theme_name="${pair%%|*}"
+    base_name="${pair##*|}"
     dpi="$(xfconf-query -c xsettings -p /Xft/DPI 2>/dev/null)"
     case "$dpi" in ''|*[!0-9]*) dpi=96 ;; esac
-    frame="Yaru$suffix"
-    if   [ "$dpi" -ge 192 ] && [ -d "$THEMES/Yaru$suffix-xhdpi/xfwm4" ]; then frame="Yaru$suffix-xhdpi"
-    elif [ "$dpi" -ge 144 ] && [ -d "$THEMES/Yaru$suffix-hdpi/xfwm4" ];  then frame="Yaru$suffix-hdpi"
+    frame="$theme_name"
+    if   [ "$dpi" -ge 192 ] && [ -d "$THEMES/$base_name$suffix-xhdpi/xfwm4" ]; then frame="$base_name$suffix-xhdpi"
+    elif [ "$dpi" -ge 144 ] && [ -d "$THEMES/$base_name$suffix-hdpi/xfwm4" ];  then frame="$base_name$suffix-hdpi"
     fi
+    [ -d "$THEMES/$frame/xfwm4" ] || { [ -d "$THEMES/$theme_name/xfwm4" ] && frame="$theme_name" || frame="Yaru$suffix"; }
     [ -d "$THEMES/$frame/xfwm4" ] || frame="Yaru"
-    xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "Yaru$suffix"
+    xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "$theme_name"
     xfconf-query -c xfwm4 -p /general/theme -n -t string -s "$frame"
     # elementary (official Ubuntu package elementary-icon-theme) when installed, else Yaru.
     # elementary has one variant; its symbolic panel icons follow the light/dark GTK theme.
     if [ -d "$ICONS/elementary/apps" ] || [ -f "$ICONS/elementary/index.theme" ]; then
         icons="elementary"
     else
-        icons="Yaru$suffix"
+        icons="$theme_name"
+        [ -d "$ICONS/$icons" ] || icons="Yaru$suffix"
     fi
     # the generated minimalist overlay (minimal-icons.sh) inherits the choice above and adds
     # its own battery and desktop icons; use it when it is installed
@@ -53,19 +151,52 @@ apply() {   # $1 = light|dark
         icons=""
     fi
     [ -n "$icons" ] && xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "$icons"
+
+    # unified accent: Yaru variant for GTK2/3+xfwm, gsettings for GTK4/libadwaita,
+    # and GTK settings.ini + gtk.css for apps that read those directly.
+    accent="${ACCENT:-default}"
+    gs_accent="$(closest_gsettings_accent "$accent")"
+    prefer_dark=false; [ "$1" = dark ] && prefer_dark=true
     if command -v gsettings >/dev/null 2>&1; then
         scheme=default; [ "$1" = dark ] && scheme=prefer-dark
         gsettings set org.gnome.desktop.interface color-scheme "$scheme" 2>/dev/null || true
-        gsettings set org.gnome.desktop.interface gtk-theme "Yaru$suffix" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface gtk-theme "$theme_name" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface accent-color "$gs_accent" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface icon-theme "$icons" 2>/dev/null || true
+    fi
+
+    # Keep GTK3/GTK4 settings.ini in sync (many non-XFCE-session apps read these).
+    conf_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+    write_settings_ini "$conf_home/gtk-3.0/settings.ini" "$theme_name" "$icons" "$prefer_dark"
+    write_settings_ini "$conf_home/gtk-4.0/settings.ini" "$theme_name" "$icons" "$prefer_dark"
+
+    # Custom accent color: apply to GTK3/GTK4 via css (hex accents like #7C6CFF).
+    if is_hex_accent "$accent"; then
+        write_gtk_css "$conf_home/gtk-3.0/gtk.css" "$accent"
+        write_gtk_css "$conf_home/gtk-4.0/gtk.css" "$accent"
+    else
+        # named/default accent: remove any previous custom override
+        write_gtk_css "$conf_home/gtk-3.0/gtk.css" ""
+        write_gtk_css "$conf_home/gtk-4.0/gtk.css" ""
+    fi
+
+    # Keep XFCE panel appearance consistent with light/dark mode.
+    panel_dark=false; [ "$1" = dark ] && panel_dark=true
+    xfconf-query -c xfce4-panel -p /panels/dark-mode -n -t bool -s "$panel_dark" 2>/dev/null || true
+
+    # Refresh panel so taskbar/theme colors don't get mixed after a mode switch.
+    if [ -z "${ES_NO_RESTART:-}" ] && [ -z "${ES_TEST:-}" ] && pgrep -x xfce4-panel >/dev/null 2>&1; then
+        (setsid xfce4-panel -r >/dev/null 2>&1 &)
     fi
 }
 
 case "${1:-status}" in
-    light|dark) MODE="$1"; save_conf; apply "$1"; echo "theme: $1 (automatic switching off; 'easylinux-theme auto' turns it back on)" ;;
-    toggle)     [ "$(current)" = dark ] && MODE=light || MODE=dark; save_conf; apply "$MODE"; echo "theme: $MODE" ;;
-    auto)       MODE=auto; save_conf; s=$(scheduled); apply "$s"; echo "theme: automatic ($LIGHT_AT light, $DARK_AT dark), now $s" ;;
+    light|dark) MODE="$1"; save_conf; apply "$1"; echo "theme: $1 accent=$ACCENT (automatic switching off; 'easylinux-theme auto' turns it back on)" ;;
+    toggle)     [ "$(current)" = dark ] && MODE=light || MODE=dark; save_conf; apply "$MODE"; echo "theme: $MODE accent=$ACCENT" ;;
+    auto)       MODE=auto; save_conf; s=$(scheduled); apply "$s"; echo "theme: automatic ($LIGHT_AT light, $DARK_AT dark), now $s accent=$ACCENT" ;;
+    accent)     ACCENT="${2:-default}"; save_conf; apply "$(current)"; echo "accent: $ACCENT (applied)" ;;
     --timer)    [ "$MODE" = auto ] || exit 0; s=$(scheduled); [ "$(current)" = "$s" ] || apply "$s" ;;
     refresh)    apply "$(current)" ;;
-    status)     echo "mode=$MODE light_at=$LIGHT_AT dark_at=$DARK_AT now=$(current)" ;;
-    *)          echo "Usage: ${0##*/} light|dark|toggle|auto|refresh|status" >&2; exit 1 ;;
+    status)     echo "mode=$MODE light_at=$LIGHT_AT dark_at=$DARK_AT now=$(current) accent=$ACCENT" ;;
+    *)          echo "Usage: ${0##*/} light|dark|toggle|auto|accent <name>|refresh|status" >&2; exit 1 ;;
 esac

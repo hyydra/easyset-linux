@@ -7,7 +7,7 @@ A curated collection of automated fixers, watchdogs, and desktop utilities for L
 
 ## The idea
 
-Take a fresh Linux install and make it behave the way you expect, in one command, on any machine: Windows-style `Ctrl+C` / `Ctrl+V` everywhere (never Shift+Ctrl), one global keyboard layout, a desktop panel that restarts itself, working hardware (touchpad, TrackPoint, sleep/resume). Every change is **safe to try**: system files are snapshotted first, GRUB is hardened so you never get stuck at the boot menu, and a boot guard rolls everything back by itself if the machine stops reaching the desktop. Scripts are idempotent, detect the system they run on (distro, init, bootloader), and say clearly what they did and what they skipped.
+Take a fresh Linux install and make it behave the way you expect, in one command, on any machine: Windows-style `Ctrl+C` / `Ctrl+V` everywhere (never Shift+Ctrl), one global keyboard layout, a desktop panel that restarts itself, working hardware (touchpad, TrackPoint, sleep/resume). Every change is **safe to try**: system files are snapshotted first, GRUB is hardened so you never get stuck at the boot menu, and a boot guard rolls everything back by itself if the machine stops reaching the desktop. Scripts are idempotent, detect the system they run on (distro, init, bootloader, desktop, hardware) and skip what does not apply, and say clearly what they did and what they skipped.
 
 **Principles**
 1. Never leave the machine unbootable: snapshot, rollback, GRUB guard, boot guard.
@@ -18,7 +18,7 @@ Take a fresh Linux install and make it behave the way you expect, in one command
 
 ## XFCE is the base
 
-easyset linux is built on top of **XFCE**: the look (theme, icons, panel, desktop layout) and the settings are XFCE-based, and the hardware and safety layers work on any Linux. On a machine without XFCE, `sudo easyset --xfce` installs it from the distribution's official archive (also part of `--system`), then `easyset --user` applies the look. `easyset --doctor` shows what a machine has before anything is changed.
+easyset linux is built on top of **XFCE**: the look (theme, icons, panel, desktop layout) and the settings are XFCE-based, and the hardware and safety layers work on any Linux. On a machine without XFCE, `sudo easyset --xfce` installs it from the distribution's official archive (also part of `--system`), then `easyset --user` applies the look. `easyset --doctor` shows what a machine has before anything is changed. Hardware/system modules detect the machine and skip what does not apply.
 
 ## Modules
 
@@ -45,7 +45,8 @@ easyset linux is built on top of **XFCE**: the look (theme, icons, panel, deskto
 - **Light/dark cycle:** light from 07:00, dark from 19:00 (a `systemd --user` timer checks every 10 minutes and at login). Also sets the freedesktop colour-scheme hint, so GTK4, Chrome and Electron apps follow. Change the times in `~/.config/easylinux/theme.conf`.
 - Why elementary and not Papirus: with Papirus, Ubuntu's `snapd-desktop-integration` keeps offering to install it as a snap for snap apps, and that snap comes from an unverified third-party publisher. elementary (like Yaru) is already provided to snaps by Canonical's `gtk-common-themes`, so nothing prompts.
 - `easylinux-theme light|dark|toggle` picks one by hand and keeps it; `easylinux-theme auto` goes back to the schedule.
-- **Panel look** (`desktop/theme/panel-look.sh`, part of `--theme`): roomy 48 px bar with 32 px menu and task icons, 22 px status-tray icons and padded buttons (bigger click targets), a wide `Start` menu button (icon plus the word, easy to hit), a taller start menu without the dark outline, no dotted drag-handle marks (position locked), flat "simplistic" weather icons, a battery icon next to the percentage instead of the bar, and modern Wi-Fi signal icons from the icon theme (`nm-applet --indicator` plus `nm-signal-icons.sh`). `desktop/theme/panel-look.sh --undo` restores the previous values.
+- **Panel look** (`desktop/theme/panel-look.sh`, part of `--theme`): roomy 48 px bar with 32 px menu and task icons, 22 px status-tray icons and padded buttons (bigger click targets), a wide `Start` menu button (icon plus the word, easy to hit), a spacious start menu (screen-sized, no dark outline), no dotted drag-handle marks (position locked), flat "simplistic" weather icons, a battery icon next to the percentage instead of the bar, and modern Wi-Fi signal icons from the icon theme (`nm-applet --indicator` plus `nm-signal-icons.sh`). The show-desktop button is kept at the far right edge. `desktop/theme/panel-look.sh --undo` restores the previous values.
+- **Start menu (Win11-style)** (`desktop/theme/start-menu/`, part of `--theme`): a small Python3/GTK3 Start menu (no extra app descriptions): search, pinned app grid, recommended/recent grid, and power actions at the bottom. It installs a panel launcher next to the existing menu button and works on any XFCE panel layout (skips cleanly if XFCE/python3-gi is missing). Config: `~/.config/easylinux/start-menu.json` (`pinned`, `recent`).
 - **Minimalist, colourless icon set** (`desktop/theme/minimal-icons.sh`, generated, part of `panel-look.sh`): flat grey battery icons (level bar, a bolt while charging; for xfce4-battery-plugin, upower and GTK status icons) and the desktop icons the theme provides (home, folder, file system, removable drive, trash). It is a small user icon theme `easylinux` that inherits elementary and adds only these icons. The panel's user-name menu button (log out / lock) is removed, since the Start menu has those buttons.
 - **Desktop layout** (`desktop/theme/desktop-layout.sh`, part of `--theme`): desktop icons in columns at the far right edge, no "Arrange Icons: are you sure?" prompt, a single workspace and the same desktop on every workspace. `desktop-layout.sh --undo` restores the previous values.
 - The previous values are saved once; `desktop/theme/uninstall.sh` restores them and removes the timer.
@@ -151,16 +152,31 @@ Installing the package applies the settings, with the safety net armed first:
 - Opt out in `/etc/easyset/easyset.conf` (`AUTO_SYSTEM=0`, `AUTO_USER=0`), then run `sudo easyset --system` / `easyset --user` yourself.
 - Undo: `sudo easyset --rollback`.
 
+> Note: `--all` runs the same guarded system + user flow (hardware/desktop checks, safety-net armed first). The interactive menu is for picking single modules.
+
 Other distros: `sudo make install` (generic, `PREFIX=/usr/local` works too) or `make tarball`. Pushing a tag `vX.Y.Z` (matching `VERSION`) makes the GitHub workflow publish the `.deb` and tarball as a release.
 
-## Quick Start
+## Quick Start (try it on another machine)
+
+Works on XFCE desktops (Xubuntu / XFCE-based). From a git checkout (no package install needed):
 
 ```bash
 git clone https://github.com/hyydra/easyset-linux.git
 cd easyset-linux
 chmod +x install.sh
-./install.sh
+
+./install.sh --doctor        # read-only: shows what applies on this machine
+./install.sh --user          # per-user settings (no root): theme/panel/start menu/keyboard/clipboard
 ```
+
+Notes:
+- `--user` is safe to re-run. It applies only where XFCE/xfconf is present and skips what doesn't apply.
+- To apply only the look (theme + panel + desktop layout + Win11-style Start menu): `./install.sh --theme`
+- To install only the Win11-style Start menu: `./install.sh --start-menu`
+- System/boot hardening + hardware fixes (makes system changes, needs sudo; read `--doctor` first): `sudo ./install.sh --system` (undo: `sudo ./install.sh --rollback`)
+- Full guarded run (system then user): `./install.sh --all`
+- The Start menu needs Python3 + GTK3 bindings (usually present on XFCE). If missing: `sudo apt install python3-gi gir1.2-gtk-3.0`
+- After `--theme`/`--start-menu`, the panel/menu refreshes automatically; if anything looks stale, run `xfce4-panel -r` or log out/in.
 
 You can run individual modules directly via command-line flags:
 ```bash
@@ -173,13 +189,19 @@ You can run individual modules directly via command-line flags:
 # Windows-style Ctrl+C / Ctrl+V everywhere (installs and defaults to kitty)
 ./install.sh --clipboard
 
+# Theme + panel + desktop layout + Start menu (per user, no root)
+./install.sh --theme
+
+# Win11-style Start menu only (per user, no root)
+./install.sh --start-menu
+
 # Apply ThinkPad hardware & driver fixes
 ./install.sh --thinkpad
 
 # Apply ThinkPad full-height touchpad split
 ./install.sh --touchpad
 
-# Apply everything
+# Apply everything (system hardening + fixes, then per-user settings)
 ./install.sh --all
 
 # What the package does automatically

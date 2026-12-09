@@ -19,11 +19,14 @@ settings() {
     printf 'xfce4-desktop\t/backdrop/single-workspace-mode\tbool\ttrue\n'
     printf 'xfce4-desktop\t/backdrop/single-workspace-number\tint\t0\n'
     printf 'xfwm4\t/general/workspace_count\tint\t1\n'
+    printf 'xfwm4\t/general/scroll_workspaces\tbool\tfalse\n'
+    printf 'xfwm4\t/general/wrap_workspaces\tbool\tfalse\n'
 }
 
 # xfdesktop's own "arrange" re-lays the existing icons for the new gravity; it may leave a small
 # notice window behind, which is closed again (only windows that belong to xfdesktop itself).
 arrange_icons() {
+    [ -n "${ES_NO_RESTART:-}" ] && return 0
     pgrep -x xfdesktop >/dev/null 2>&1 && [ -z "${ES_TEST:-}" ] || return 0
     sleep 1; xfdesktop --arrange >/dev/null 2>&1 || true; sleep 2
     command -v wmctrl >/dev/null 2>&1 || return 0
@@ -52,5 +55,7 @@ if [ ! -f "$BACKUP" ]; then
     done < <(settings)
 fi
 while IFS=$'\t' read -r channel prop type value; do xfconf-query -c "$channel" -p "$prop" -n -t "$type" -s "$value"; done < <(settings)
+# keep a single workspace name too (array property)
+xfconf-query -c xfwm4 -p /general/workspace_names --force-array -t string -s 'Workspace 1' 2>/dev/null || true
 arrange_icons
 echo "[✓] Icons at the far right, no arrange prompt, one workspace (undo: $0 --undo)"

@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Install the easyset Win11-style Start menu (per user, no root).
+# Adds a panel launcher button (icon) that opens the menu. Uses python3+GTK3 (stock on Ubuntu/XFCE).
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN="$HOME/.local/bin/easylinux-start-menu"
+APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+DESK="$APP_DIR/easylinux-start-menu.desktop"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/easylinux/start-menu.json"
+
+echo "==> easyset Start menu"
+if ! command -v xfconf-query >/dev/null 2>&1; then
+  echo "[skip] xfconf-query not found: this module is for XFCE"
+  exit 0
+fi
+if ! python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk" >/dev/null 2>&1; then
+  echo "[skip] python3-gi (GTK3) not available: install python3-gi gir1.2-gtk-3.0"
+  exit 0
+fi
+
+mkdir -p "$(dirname "$BIN")" "$APP_DIR" "$(dirname "$CONF")"
+install -m 755 "$SCRIPT_DIR/easylinux-start-menu.py" "$BIN"
+
+# icon name resolved by the icon theme on the target system
+ICON="easylinux-start"
+
+cat > "$DESK" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Start
+Comment=easyset Start menu
+Exec=$BIN
+Icon=$ICON
+Terminal=false
+Categories=Utility;
+NoDisplay=true
+EOF
+
+# default config (pinned apps) if missing
+if [ ! -f "$CONF" ]; then
+  cat > "$CONF" <<'JSON'
+{
+  "pinned": [
+    "xfce4-web-browser.desktop",
+    "xfce4-mail-reader.desktop",
+    "xfce4-file-manager.desktop",
+    "xfce4-terminal-emulator.desktop",
+    "xfce-settings-manager.desktop",
+    "org.xfce.mousepad.desktop"
+  ],
+  "recent": []
+}
+JSON
+fi
+
+# add a launcher to an XFCE panel, idempotently (works on any XFCE panel layout)
+add_panel_launcher() {
+  local panel ids id wid have max nid new inserted sd rest final args
+  # pick a panel: prefer one containing whiskermenu, else first panel
+  for panel in $(xfconf-query -c xfce4-panel -p /panels -lv 2>/dev/null | sed -n 's|^/panels/panel-\([0-9][0-9]*\).*|\1|p' | sort -u); do
+    ids=$(xfconf-query -c xfce4-panel -p "/panels/panel-$panel/plugin-ids" 2>/dev/null | sed -n 's/^[0-9][0-9]*$/&/p' || true)
+    [ -n "$ids" ] || continue
+    for id in $ids; do
+      [ "$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null || true)" = "whiskermenu" ] && { echo "$panel"; return 0; }
+    done
+  done
+  panel=$(xfconf-query -c xfce4-panel -p /panels -lv 2>/dev/null | sed -n 's|^/panels/panel-\([0-9][0-9]*\).*|\1|p' | sort -u | head -1)
+  [ -n "$panel" ] && { echo "$panel"; return 0; }
+  return 1
+}
+
+PANEL=$(add_panel_launcher || true)
+if [ -z "${PANEL:-}" ]; then
+  echo "[skip] No XFCE panel found; launcher not added (command installed: $BIN)"
+  echo "[✓] Start menu installed"
+  exit 0
+fi
+
+ids=$(xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" 2>/dev/null | sed -n 's/^[0-9][0-9]*$/&/p' || true)
+wid=""; for id in $ids; do [ "$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null || true)" = "whiskermenu" ] && wid=$id; done
+have=""; for id in $ids; do
+  if [ "$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null || true)" = "launcher" ]; then
+    items=$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id/items" 2>/dev/null | grep -o 'easylinux-start-menu.desktop' || true)
+    [ -n "$items" ] && have=$id
+  fi
+done
+if [ -z "$have" ]; then
+  max=0; for id in $ids; do [ "$id" -gt "$max" ] && max=$id; done
+  nid=$((max+1))
+  xfconf-query -c xfce4-panel -p "/plugins/plugin-$nid" -n -t string -s launcher
+  mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/panel/launcher-$nid"
+  ln -sf "$DESK" "${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/panel/launcher-$nid/easylinux-start-menu.desktop"
+  xfconf-query -c xfce4-panel -p "/plugins/plugin-$nid/items" -n -a -t string -s easylinux-start-menu.desktop
+  # insert right after whisker (or at start)
+  new=(); inserted=0
+  for id in $ids; do
+    new+=("$id")
+    if [ -n "$wid" ] && [ "$id" = "$wid" ]; then new+=("$nid"); inserted=1; fi
+  done
+  [ "$inserted" = 0 ] && new=("$nid" "${new[@]}")
+  # keep showdesktop last
+  sd=""; rest=(); for id in "${new[@]}"; do [ "$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null || true)" = "showdesktop" ] && sd="$id" || rest+=("$id"); done
+  final=("${rest[@]}"); [ -n "$sd" ] && final+=("$sd")
+  args=(); for id in "${final[@]}"; do args+=(-t int -s "$id"); done
+  xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" --force-array "${args[@]}"
+  echo "[ok] Panel launcher added (panel $PANEL, plugin $nid)."
+else
+  echo "[skip] Panel launcher already present (plugin $have)."
+fi
+if [ -z "${ES_TEST:-}" ] && [ -z "${ES_NO_RESTART:-}" ]; then xfce4-panel -r >/dev/null 2>&1 || true; fi
+
+echo "[✓] Start menu installed. Command: $BIN (config: $CONF)"

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Re-apply easyset XFCE user settings so updates/resets don't drift them away.
+# Idempotent and safe to run repeatedly.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export ES_TEST="${ES_TEST:-}"
+# only on XFCE
+command -v xfconf-query >/dev/null 2>&1 || exit 0
+
+# avoid disruptive restarts during periodic enforcement
+export ES_NO_RESTART=1
+
+# resolve staged location (when invoked via wrapper/symlink)
+BASE="$SCRIPT_DIR"
+if [ ! -x "$BASE/panel-look.sh" ]; then
+  STAGE="${XDG_DATA_HOME:-$HOME/.local/share}/easylinux/theme"
+  [ -x "$STAGE/panel-look.sh" ] && BASE="$STAGE"
+fi
+
+# re-apply core look/layout (these scripts are idempotent and keep backups)
+[ -x "$BASE/panel-look.sh" ] && bash "$BASE/panel-look.sh" >/dev/null 2>&1 || true
+[ -x "$BASE/desktop-layout.sh" ] && bash "$BASE/desktop-layout.sh" >/dev/null 2>&1 || true
+[ -x "$BASE/start-menu/install.sh" ] && bash "$BASE/start-menu/install.sh" >/dev/null 2>&1 || true
+
+# refresh theme (keeps mode/accent)
+BIN="${HOME}/.local/bin/easylinux-theme"
+if [ -x "$BIN" ]; then
+  "$BIN" --timer >/dev/null 2>&1 || true
+fi

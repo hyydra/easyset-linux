@@ -53,6 +53,7 @@ apply_user() {
         step "Yaru theme" bash "$ROOT_DIR/desktop/theme/install.sh"
         step "Panel look" bash "$ROOT_DIR/desktop/theme/panel-look.sh"
         step "Desktop layout" bash "$ROOT_DIR/desktop/theme/desktop-layout.sh"
+        step "Start menu (Win11-style)" bash "$ROOT_DIR/desktop/theme/start-menu/install.sh"
     fi
     if is_thinkpad_x280; then
         step "ThinkPad X280 Thunderbolt firmware check" bash "$ROOT_DIR/hardware/thinkpad-x280/check-thunderbolt-firmware.sh" --notify
@@ -82,32 +83,11 @@ apply_system() {
 }
 
 install_all() {
-    bash "$ROOT_DIR/desktop/xfce-panel-watchdog/install.sh"
+    # Safety net + system fixes first (guarded, X280-only where needed), then per-user settings.
+    apply_system || true
     echo ""
-    bash "$ROOT_DIR/desktop/xfce-global-keyboard/set-global-keyboard.sh"
-    bash "$ROOT_DIR/desktop/xfce-global-keyboard/layout-indicator.sh"
-    echo ""
-    bash "$ROOT_DIR/desktop/windows-clipboard/install.sh"
-    echo ""
-    bash "$ROOT_DIR/desktop/kbd-backlight/install.sh"
-    echo ""
-    bash "$ROOT_DIR/desktop/theme/install.sh"
-    bash "$ROOT_DIR/desktop/theme/panel-look.sh"
-    bash "$ROOT_DIR/desktop/theme/desktop-layout.sh"
-    echo ""
-    bash "$ROOT_DIR/desktop/suspend-keys/install.sh"
-    echo ""
-    as_root bash "$ROOT_DIR/desktop/suspend-keys/setup-system.sh"
-    echo ""
-    as_root bash "$ROOT_DIR/desktop/keyring/setup-keyring.sh"
-    echo ""
-    as_root bash "$ROOT_DIR/desktop/kbd-backlight/setup-boot.sh"
-    echo ""
-    as_root bash "$ROOT_DIR/hardware/thinkpad-x280/fix-system-errors.sh"
-    echo ""
-    as_root bash "$ROOT_DIR/hardware/thinkpad-x280/setup-touchpad-split.sh"
-    echo ""
-    bash "$ROOT_DIR/hardware/thinkpad-x280/check-thunderbolt-firmware.sh"
+    apply_user || true
+    return "$FAILED"
 }
 
 show_menu() {
@@ -191,6 +171,7 @@ else
             bash "$ROOT_DIR/desktop/theme/install.sh"
             bash "$ROOT_DIR/desktop/theme/panel-look.sh"
             bash "$ROOT_DIR/desktop/theme/desktop-layout.sh"
+            bash "$ROOT_DIR/desktop/theme/start-menu/install.sh"
             ;;
         --tbt-check)
             bash "$ROOT_DIR/hardware/thinkpad-x280/check-thunderbolt-firmware.sh"
@@ -213,6 +194,9 @@ else
             ;;
         --windows-update|--update-gui)
             bash "$ROOT_DIR/desktop/windows-update/install.sh"
+            ;;
+        --start-menu)
+            bash "$ROOT_DIR/desktop/theme/start-menu/install.sh"
             ;;
         --all)
             install_all
@@ -257,7 +241,7 @@ else
             as_root bash "$ROOT_DIR/safety/easylinux-rollback.sh" "$@"
             ;;
         *)
-            echo "Usage: ${PROG##*/} [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --tbt-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
+            echo "Usage: ${PROG##*/} [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --tbt-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
             exit 1
             ;;
     esac

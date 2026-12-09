@@ -38,6 +38,9 @@ if [ ! -f "$BACKUP" ]; then
         printf 'xfwm4\t/general/title_font\t%s\n'    "$(get xfwm4 /general/title_font)"
         if command -v gsettings >/dev/null 2>&1; then
             printf 'gsettings\tcolor-scheme\t%s\n' "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null | tr -d "'")"
+            printf 'gsettings\taccent-color\t%s\n' "$(gsettings get org.gnome.desktop.interface accent-color 2>/dev/null | tr -d "'")"
+            printf 'gsettings\tgtk-theme\t%s\n' "$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null | tr -d "'")"
+            printf 'gsettings\ticon-theme\t%s\n' "$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")"
         fi
     } > "$BACKUP"
 fi
@@ -76,9 +79,51 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+
+# Re-apply easyset panel/layout/start-menu on login and periodically, so updates don't leave
+# settings half-overwritten. Stage scripts to a stable per-user location so the timer works
+# even when the source repo is moved/removed.
+STAGE="${XDG_DATA_HOME:-$HOME/.local/share}/easylinux/theme"
+mkdir -p "$STAGE/start-menu"
+install -m 755 "$SCRIPT_DIR/panel-look.sh" "$STAGE/panel-look.sh"
+install -m 755 "$SCRIPT_DIR/desktop-layout.sh" "$STAGE/desktop-layout.sh"
+install -m 755 "$SCRIPT_DIR/minimal-icons.sh" "$STAGE/minimal-icons.sh"
+install -m 755 "$SCRIPT_DIR/nm-signal-icons.sh" "$STAGE/nm-signal-icons.sh"
+install -m 755 "$SCRIPT_DIR/make-icons.py" "$STAGE/make-icons.py"
+install -m 755 "$SCRIPT_DIR/easylinux-enforce" "$STAGE/easylinux-enforce"
+install -m 755 "$SCRIPT_DIR/start-menu/install.sh" "$STAGE/start-menu/install.sh"
+install -m 755 "$SCRIPT_DIR/start-menu/easylinux-start-menu.py" "$STAGE/start-menu/easylinux-start-menu.py"
+cat > "$HOME/.local/bin/easylinux-enforce" <<WRAP
+#!/usr/bin/env bash
+exec "$STAGE/easylinux-enforce" "\$@"
+WRAP
+chmod +x "$HOME/.local/bin/easylinux-enforce"
+
+cat > "$UNITS/easylinux-enforce.service" <<EOF
+[Unit]
+Description=easylinux: re-apply desktop settings
+
+[Service]
+Type=oneshot
+ExecStart=$HOME/.local/bin/easylinux-enforce
+EOF
+cat > "$UNITS/easylinux-enforce.timer" <<EOF
+[Unit]
+Description=easylinux: re-apply desktop settings (drift guard)
+
+[Timer]
+OnStartupSec=45s
+OnUnitActiveSec=6h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
 if [ -z "${ES_TEST:-}" ] && systemctl --user daemon-reload 2>/dev/null; then
     systemctl --user enable --now easylinux-theme.timer >/dev/null 2>&1 || true
-    echo "[✓] Light/dark timer enabled (systemd --user)"
+    systemctl --user enable --now easylinux-enforce.timer >/dev/null 2>&1 || true
+    echo "[✓] Light/dark + enforce timers enabled (systemd --user)"
 else
     echo "[!] systemd --user not available: switch by hand with 'easylinux-theme light|dark|toggle'"
 fi
