@@ -7,7 +7,15 @@
 #   nm-signal-icons.sh --undo    remove them
 set -euo pipefail
 
-THEME="${EASYLINUX_SIGNAL_THEME:-easylinux}"
+THEME="${EASYLINUX_SIGNAL_THEME:-}"
+if [ -z "$THEME" ]; then
+    # follow the active easylinux icon variant (dark icons for light mode, white for dark mode)
+    current="$(xfconf-query -c xsettings -p /Net/IconThemeName 2>/dev/null || true)"
+    case "$current" in
+        easylinux-white|easylinux) THEME="$current" ;;
+        *) THEME="easylinux" ;;
+    esac
+fi
 ICONS="${EASYLINUX_ICONS_DIR:-/usr/share/icons}"
 OUT="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
 SIZES="16 22 24 32 48"

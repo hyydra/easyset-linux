@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Generate the easylinux minimalist icon set: one stroke style (grey outline, rounded caps), no colour.
+"""Generate the easylinux minimalist icon set: one stroke style (rounded caps, 24px grid).
 
-usage: make-icons.py OUTPUT_DIR
+usage: make-icons.py OUTPUT_DIR [--png] [--ink #RRGGBB]
 
-Everything is drawn on a 24x24 grid with a 1.6 px stroke, so the whole set matches the battery
-icons. The icons go into OUTPUT_DIR/scalable/ (the theme has a single scalable directory).
-Apps with their own brand icon (Chrome, Claude, ...) are not touched: they ship their own artwork.
+Icons go into OUTPUT_DIR/scalable/ (single scalable directory).
+With --png, transparent PNGs are exported for every icon in black and white variants
+under OUTPUT_DIR/png/{black,white}/<size>/.
+--ink sets the stroke/fill color for generated SVGs (default #4b5563). Use #2e3436 for
+dark icons (light mode) or #ffffff for white icons (dark mode).
 """
 import os
 import sys
 
 INK = "#4b5563"
+PNG_SIZES = (16, 22, 24, 32, 48, 64, 128, 256)
+VARIANTS = {"black": "#000000", "white": "#ffffff"}
 
 
 def svg(body, ink=INK):
@@ -26,9 +30,9 @@ GRID = ('<rect x="4.5" y="4.5" width="6" height="6" rx="1.5"/><rect x="13.5" y="
 SPEAKER = '<path d="M4 9.5h3.5l4.5-4v13l-4.5-4H4z"/>'
 
 
-def wifi(level):
+def wifi(level, ink=INK):
     """Three arcs above a dot; 'level' arcs are solid, the rest faint."""
-    parts = ['<circle cx="12" cy="18.6" r=".9" fill="%s"/>' % INK]
+    parts = ['<circle cx="12" cy="18.6" r=".9" fill="%s"/>' % ink]
     for i, r in enumerate((4.6, 8.2, 11.8)):
         d = r * 0.7071
         op = "" if i < level else ' opacity=".28"'
@@ -51,16 +55,17 @@ def folder_with(inner):
     return FOLDER + inner
 
 
-GLYPHS = {
+def _glyphs(ink):
+    return {
     "terminal": ('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 10l3 2.5-3 2.5M12.5 15h4"/>',
                  "utilities-terminal org.xfce.terminal xfce4-terminal org.gnome.Ptyxis org.gnome.Terminal gnome-terminal xterm utilities-terminal-symbolic kitty"),
     "files": (FOLDER, "system-file-manager org.xfce.thunar Thunar thunar folder inode-directory folder-open folder-visiting folder-new folder-drag-accept org.gnome.Nautilus"),
     "home": ('<path d="M4 11.2l8-6.7 8 6.7M6.2 9.8v9.7h11.6V9.8M10 19.5v-5h4v5"/>', "user-home folder-home"),
     "trash": ('<path d="M5 7h14M9.5 7V5h5v2M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5"/>', "user-trash edittrash"),
     "trash-full": ('<path d="M5 7h14M9.5 7V5h5v2M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5M8.5 4l2-1.6M15.5 4l-2-1.6"/>', "user-trash-full"),
-    "drive": ('<rect x="3.5" y="7.5" width="17" height="9.5" rx="2.5"/><path d="M3.5 13h17"/><circle cx="17" cy="15.1" r=".7" fill="%s"/>' % INK,
+    "drive": ('<rect x="3.5" y="7.5" width="17" height="9.5" rx="2.5"/><path d="M3.5 13h17"/><circle cx="17" cy="15.1" r=".7" fill="%s"/>' % ink,
               "drive-harddisk drive-harddisk-system drive-harddisk-solidstate computer"),
-    "usb": ('<rect x="3.5" y="8.5" width="17" height="7" rx="2"/><path d="M7 12h4"/><circle cx="17" cy="12" r=".7" fill="%s"/>' % INK,
+    "usb": ('<rect x="3.5" y="8.5" width="17" height="7" rx="2"/><path d="M7 12h4"/><circle cx="17" cy="12" r=".7" fill="%s"/>' % ink,
             "drive-removable-media drive-removable-media-usb drive-multidisk drive-optical media-removable media-flash"),
     "browser": ('<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17"/>',
                 "web-browser internet-web-browser internet xfce4-web-browser applications-internet"),
@@ -68,7 +73,7 @@ GLYPHS = {
              "internet-mail mail-client xfce4-mail-reader mail-message-new emblem-mail"),
     "editor": (DOC + '<path d="M9 12.5h6M9 15.5h6"/>',
                "accessories-text-editor org.xfce.mousepad text-x-generic text-x-script x-office-document applications-office accessories-document-viewer"),
-    "calculator": ('<rect x="5.5" y="3" width="13" height="18" rx="2"/><path d="M8.5 6.5h7v3h-7z"/><circle cx="9" cy="13.5" r=".6" fill="%s"/><circle cx="12" cy="13.5" r=".6" fill="%s"/><circle cx="15" cy="13.5" r=".6" fill="%s"/><circle cx="9" cy="17" r=".6" fill="%s"/><circle cx="12" cy="17" r=".6" fill="%s"/><circle cx="15" cy="17" r=".6" fill="%s"/>' % ((INK,) * 6),
+    "calculator": ('<rect x="5.5" y="3" width="13" height="18" rx="2"/><path d="M8.5 6.5h7v3h-7z"/><circle cx="9" cy="13.5" r=".6" fill="%s"/><circle cx="12" cy="13.5" r=".6" fill="%s"/><circle cx="15" cy="13.5" r=".6" fill="%s"/><circle cx="9" cy="17" r=".6" fill="%s"/><circle cx="12" cy="17" r=".6" fill="%s"/><circle cx="15" cy="17" r=".6" fill="%s"/>' % ((ink,) * 6),
                    "accessories-calculator"),
     "monitor": ('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M5.5 13h3l2-4.5 3 8 2-3.5h3"/>',
                 "utilities-system-monitor org.xfce.taskmanager xfce4-taskmanager"),
@@ -118,11 +123,14 @@ GLYPHS = {
     "pdf": (DOC + '<path d="M8.5 15.5c1.5 0 3-1.5 3.5-3.5.4 2 2 3.5 3.5 3.5"/>', "application-pdf"),
     "font": ('<path d="M6 19l6-14 6 14M8.3 14h7.4"/>', "font-x-generic preferences-desktop-font"),
     "exe": ('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17M6.5 7h.01M9 7h.01"/>', "application-x-executable unknown"),
-}
+    }
+
+GLYPHS = _glyphs(INK)
 
 
-def battery(percent, charging, symbolic=False, missing=False):
-    ink = "#2e3436" if symbolic else INK
+def battery(percent, charging, symbolic=False, missing=False, ink=None):
+    if ink is None:
+        ink = "#2e3436" if symbolic else INK
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">',
              '<rect x="1.5" y="6.5" width="18" height="11" rx="2.5" fill="none" stroke="%s" stroke-width="1.5"/>' % ink,
              '<rect x="20.5" y="10" width="2" height="4" rx="1" fill="%s"/>' % ink]
@@ -132,51 +140,105 @@ def battery(percent, charging, symbolic=False, missing=False):
         parts.append('<rect x="3.5" y="8.5" width="%.2f" height="7" rx="1" fill="%s"/>' % (max(1.2, 14.0 * percent / 100.0), ink))
     if charging and not missing:
         bolt = "11.6,6.6 7,12.7 10.3,12.7 9.4,17.4 14.2,11.1 10.9,11.1"
-        if symbolic:
-            parts.append('<polygon points="%s" fill="none" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/>' % bolt)
-        else:
-            parts.append('<polygon points="%s" fill="#ffffff" stroke="%s" stroke-width="0.9" stroke-linejoin="round"/>' % (bolt, INK))
+        # transparent cutout look: outline only; for dark inks add white-ish not needed on transparent PNG
+        parts.append('<polygon points="%s" fill="none" stroke="%s" stroke-width="1.2" stroke-linejoin="round"/>' % (bolt, ink))
     parts.append('</svg>')
     return "\n".join(parts) + "\n"
 
 
-def main(out):
+def render_png(svg_text, out_path, size):
+    try:
+        import gi
+        gi.require_version('GdkPixbuf', '2.0')
+        from gi.repository import GdkPixbuf
+    except Exception as e:
+        raise SystemExit("PNG export needs python3-gi (GdkPixbuf): %s" % e)
+    loader = GdkPixbuf.PixbufLoader.new_with_type('svg')
+    loader.set_size(size, size)
+    loader.write(svg_text.encode('utf-8'))
+    loader.close()
+    pb = loader.get_pixbuf()
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    pb.savev(out_path, 'png', [], [])
+
+
+def main(out, make_png=False, ink=INK):
     d = os.path.join(out, "scalable")
     os.makedirs(d, exist_ok=True)
     written = set()
+    png_items = []  # (name, body, is_battery_tuple_or_None)
 
-    def put(name, text):
+    def put(name, text, body_for_png=None):
         with open(os.path.join(d, name + ".svg"), "w") as f:
             f.write(text)
         written.add(name)
+        if make_png and body_for_png is not None:
+            png_items.append((name, body_for_png))
 
-    for body, names in GLYPHS.values():
+    # body_for_png is the inner body (no outer svg) so we can recolor for variants
+    glyphs = _glyphs(ink)
+    for body, names in glyphs.values():
         for n in names.split():
-            put(n, svg(body))
-            put(n + "-symbolic", svg(body, "#2e3436"))
+            # png recolor source uses INK-based body
+            src_body = body.replace('fill="%s"' % ink, 'fill="%s"' % INK) if ink != INK else body
+            put(n, svg(body, ink), src_body)
+            put(n + "-symbolic", svg(body, ink), src_body)
     # status icons with levels
     for lvl, name in enumerate(("none", "weak", "ok", "good", "excellent")):
         for suffix in ("", "-symbolic"):
-            ink = INK if not suffix else "#2e3436"
-            put("network-wireless-signal-%s%s" % (name, suffix), svg(wifi(min(lvl, 3)), ink))
-    put("network-wireless", svg(wifi(3))); put("network-wireless-symbolic", svg(wifi(3), "#2e3436"))
-    put("network-wireless-disconnected", svg(wifi(0))); put("network-wireless-offline-symbolic", svg(wifi(0), "#2e3436"))
+            body = wifi(min(lvl, 3), INK)  # placeholder ink, recolored for png
+            nm = "network-wireless-signal-%s%s" % (name, suffix)
+            put(nm, svg(wifi(min(lvl, 3), ink), ink), ("wifi", min(lvl, 3)))
+    put("network-wireless", svg(wifi(3, ink), ink), ("wifi", 3))
+    put("network-wireless-symbolic", svg(wifi(3, ink), ink), ("wifi", 3))
+    put("network-wireless-disconnected", svg(wifi(0, ink), ink), ("wifi", 0))
+    put("network-wireless-offline-symbolic", svg(wifi(0, ink), ink), ("wifi", 0))
     for name, lvl in (("muted", 0), ("low", 1), ("medium", 2), ("high", 3)):
+        body = volume(min(lvl, 3))
         for suffix in ("", "-symbolic"):
-            put("audio-volume-%s%s" % (name, suffix), svg(volume(min(lvl, 3)), INK if not suffix else "#2e3436"))
+            put("audio-volume-%s%s" % (name, suffix), svg(body, ink), body)
     # batteries
+    def put_battery(name, percent, charging, symbolic=False, missing=False):
+        put(name, battery(percent, charging, symbolic=False, missing=missing, ink=ink))
+        if make_png:
+            for variant, v_ink in VARIANTS.items():
+                for size in PNG_SIZES:
+                    render_png(battery(percent, charging, symbolic=False, missing=missing, ink=v_ink),
+                               os.path.join(out, "png", variant, str(size), name + ".png"), size)
     for n, p in {"empty": 0, "caution": 15, "low": 35, "good": 70, "full": 100}.items():
-        put("battery-%s" % n, battery(p, False)); put("battery-%s-charging" % n, battery(p, True))
+        put_battery("battery-%s" % n, p, False); put_battery("battery-%s-charging" % n, p, True)
     for n, p in {"critical": 10, "low": 30, "ok": 70, "full": 100}.items():
-        put("xfce4-battery-%s" % n, battery(p, False)); put("xfce4-battery-%s-charging" % n, battery(p, True))
-    put("battery-full-charged", battery(100, True)); put("battery-missing", battery(0, False, missing=True))
+        put_battery("xfce4-battery-%s" % n, p, False); put_battery("xfce4-battery-%s-charging" % n, p, True)
+    put_battery("battery-full-charged", 100, True); put_battery("battery-missing", 0, False, missing=True)
     for lvl in range(0, 101, 10):
-        put("battery-level-%d-symbolic" % lvl, battery(lvl, False, True))
-        put("battery-level-%d-charging-symbolic" % lvl, battery(lvl, True, True))
-    put("battery-level-100-charged-symbolic", battery(100, True, True))
-    put("battery-missing-symbolic", battery(0, False, True, missing=True))
+        put_battery("battery-level-%d-symbolic" % lvl, lvl, False, True)
+        put_battery("battery-level-%d-charging-symbolic" % lvl, lvl, True, True)
+    put_battery("battery-level-100-charged-symbolic", 100, True, True)
+    put_battery("battery-missing-symbolic", 0, False, True, missing=True)
+
+    # export PNG variants (transparent) for all collected glyph icons
+    if make_png:
+        for name, body in png_items:
+            for variant, v_ink in VARIANTS.items():
+                if isinstance(body, tuple) and body[0] == "wifi":
+                    text = svg(wifi(body[1], v_ink), v_ink)
+                else:
+                    # recolor fixed fills in body (drive/usb/calculator dots use INK constant in source)
+                    b = body.replace('fill="%s"' % INK, 'fill="%s"' % v_ink)
+                    text = svg(b, v_ink)
+                for size in PNG_SIZES:
+                    render_png(text, os.path.join(out, "png", variant, str(size), name + ".png"), size)
+
     print(len(written))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    args = sys.argv[1:]
+    make_png = "--png" in args
+    args = [a for a in args if a != "--png"]
+    ink = INK
+    if "--ink" in args:
+        i = args.index("--ink")
+        ink = args[i + 1]
+        args = args[:i] + args[i + 2:]
+    main(args[0], make_png=make_png, ink=ink)

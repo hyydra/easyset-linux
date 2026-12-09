@@ -7,7 +7,8 @@ VERSION="$(cat VERSION)"
 NAME=easyset
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 DIR="$STAGE/$NAME"; mkdir -p "$DIR"
-python3 -I desktop/theme/make-icons.py "$DIR" >/dev/null
+# SVG theme + transparent PNG exports (black and white) for every icon
+python3 -I desktop/theme/make-icons.py "$DIR" --png >/dev/null
 cat > "$DIR/index.theme" <<EOF
 [Icon Theme]
 Name=easyset linux
@@ -25,4 +26,4 @@ EOF
 cp iconset/README.md iconset/LICENSE "$DIR/"
 mkdir -p dist
 tar -C "$STAGE" -czf "dist/$NAME-icons-$VERSION.tar.gz" "$NAME"
-echo "Built dist/$NAME-icons-$VERSION.tar.gz"
+echo "Built dist/$NAME-icons-$VERSION.tar.gz (includes png/black and png/white transparent PNGs)"

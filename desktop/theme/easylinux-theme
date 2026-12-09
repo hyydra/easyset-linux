@@ -144,8 +144,12 @@ apply() {   # $1 = light|dark
         [ -d "$ICONS/$icons" ] || icons="Yaru$suffix"
     fi
     # the generated minimalist overlay (minimal-icons.sh) inherits the choice above and adds
-    # its own battery and desktop icons; use it when it is installed
-    if [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/easylinux/index.theme" ]; then
+    # its own battery and desktop icons; use it when it is installed.
+    # Light mode -> dark icons; dark mode -> white icons.
+    local_icons_base="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
+    if [ "$1" = dark ] && [ -f "$local_icons_base/easylinux-white/index.theme" ]; then
+        icons="easylinux-white"
+    elif [ -f "$local_icons_base/easylinux/index.theme" ]; then
         icons="easylinux"
     elif [ ! -d "$ICONS/$icons" ]; then
         icons=""
