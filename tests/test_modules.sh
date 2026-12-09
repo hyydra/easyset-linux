@@ -317,7 +317,7 @@ STUB
 chmod +x "$SB/pl/xfconf-query"; export XPL="$SB/pl/xp"
 printf '#!/bin/sh\necho "  dimensions:    1280x720 pixels (339x191 millimeters)"\n' > "$SB/pl/xdpyinfo"; chmod +x "$SB/pl/xdpyinfo"
 echo 36 > "$XPL/_panels_panel-1_size"; echo 0 > "$XPL/_panels_panel-1_icon-size"; echo false > "$XPL/_panels_panel-1_position-locked"
-printf '1\n2\n10\n12\n' > "$XPL/_panels_panel-1_plugin-ids"; echo actions > "$XPL/_plugins_plugin-10"
+printf '1\n2\n4\n10\n12\n' > "$XPL/_panels_panel-1_plugin-ids"; echo pager > "$XPL/_plugins_plugin-4"; echo actions > "$XPL/_plugins_plugin-10"
 echo whiskermenu > "$XPL/_plugins_plugin-1"; printf '/* user css */\n.dim-label { color: #404040; }\n' > "$SB/pl/gtk.css"; mkdir -p "$SB/pl/conf/gtk-3.0"; cp "$SB/pl/gtk.css" "$SB/pl/conf/gtk-3.0/gtk.css"
 echo tasklist > "$XPL/_plugins_plugin-2"; echo systray > "$XPL/_plugins_plugin-6"; echo battery > "$XPL/_plugins_plugin-12"; echo weather > "$XPL/_plugins_plugin-17"
 echo /usr/share/xfce4/weather/icons/liquid > "$XPL/_plugins_plugin-17_theme-dir"
@@ -326,7 +326,7 @@ pl() { ES_TEST=1 EASYLINUX_ICONS_DIR="$SB/pl/icons" EASYLINUX_WEATHER_ICONS="$SB
 pl; pl
 assert_eq "$(cat "$XPL/_panels_panel-1_size")" 48 "roomy 48 px bar"
 assert_eq "$(cat "$XPL/_panels_panel-1_icon-size")" 32 "menu/task icons 32 px"
-assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 12 18 19 20" "the user-name (actions) button is removed, home folder/finder/show-desktop added"
+assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 12 18 19 20" "the user-name (actions) and workspace switcher (pager) buttons are removed, home folder/finder/show-desktop added"
 assert_file "$SB/pl/data/icons/easylinux/index.theme" "minimalist icon overlay generated"
 assert_eq "$(cat "$XPL/_panels_panel-1_position-locked")" true "position locked (no drag handles)"
 assert_eq "$(cat "$XPL/_panels_panel-1_position")" "p=10;x=0;y=0" "bar moved to the bottom of the screen"
@@ -350,7 +350,7 @@ assert_contains "$SB/pl/conf/xfce4/panel/battery-12.rc" "display_bar=false" "bat
 assert_contains "$SB/pl/state/easylinux/panel-look-backup" "/usr/share/xfce4/weather/icons/liquid" "original weather theme saved (not overwritten by the second run)"
 pl --undo
 assert_eq "$(cat "$XPL/_panels_panel-1_icon-size")" 0 "undo restores the icon size"
-assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 10 12" "undo puts the user-name button back"
+assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 4 10 12" "undo puts the user-name and workspace switcher buttons back"
 assert_no_file "$SB/pl/data/icons/easylinux/index.theme" "undo removes the icon overlay"
 assert_eq "$(cat "$XPL/_plugins_plugin-17_theme-dir")" /usr/share/xfce4/weather/icons/liquid "undo restores the weather icons"
 assert_contains "$SB/pl/conf/xfce4/panel/battery-12.rc" "display_bar=true" "undo restores the battery plugin settings"

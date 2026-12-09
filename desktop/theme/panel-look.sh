@@ -12,6 +12,7 @@
 #   - battery plugin: an icon next to the percentage instead of the coloured bar
 #   - taller start (Whisker) menu that fits the screen, without the dark outline (GTK CSS block)
 #   - the user-name menu button (log out / lock) is removed; the Start menu has those buttons
+#   - the workspace switcher (pager) is removed; only one workspace is used
 #   - a minimalist, colourless icon set for the battery and the desktop icons (minimal-icons.sh)
 #   - nm-applet in indicator mode + Wi-Fi signal icons from the icon theme (nm-signal-icons.sh)
 # The previous values are saved once; panel-look.sh --undo puts them back.
@@ -221,6 +222,14 @@ actions="$(plugin_ids actions | paste -sd' ')"
 if [ -n "$actions" ]; then
     for panel in $(panel_paths); do
         keep=(); for id in $(panel_ids "$panel"); do case " $actions " in *" $id "*) ;; *) keep+=("$id") ;; esac; done
+        set_panel_ids "$panel" "${keep[@]}"
+    done
+fi
+# drop the workspace switcher ("pager") plugin from the panels: a single workspace is used
+pagers="$(plugin_ids pager | paste -sd' ')"
+if [ -n "$pagers" ]; then
+    for panel in $(panel_paths); do
+        keep=(); for id in $(panel_ids "$panel"); do case " $pagers " in *" $id "*) ;; *) keep+=("$id") ;; esac; done
         set_panel_ids "$panel" "${keep[@]}"
     done
 fi
