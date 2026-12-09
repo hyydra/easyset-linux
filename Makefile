@@ -4,7 +4,7 @@ DESTDIR ?=
 VERSION := $(shell cat VERSION)
 SHARE   := $(DESTDIR)$(PREFIX)/share/easyset
 
-.PHONY: install uninstall deb tarball icons test clean
+.PHONY: install uninstall deb tarball icons apt-repo test clean
 
 install:
 	install -d $(SHARE) $(DESTDIR)$(PREFIX)/bin $(DESTDIR)/etc/easyset $(DESTDIR)/etc/xdg/autostart $(DESTDIR)/usr/share/polkit-1/actions
@@ -37,5 +37,8 @@ tarball:
 	mkdir -p dist
 	git archive --format=tar.gz --prefix=easyset-$(VERSION)/ -o dist/easyset-$(VERSION).tar.gz HEAD
 
+apt-repo: deb
+	bash packaging/apt/build-repo.sh apt-repo
+
 clean:
-	rm -rf dist
+	rm -rf dist apt-repo

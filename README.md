@@ -129,13 +129,29 @@ In a graphical session the installed package asks for the administrator password
 ## Install as a package
 
 ```bash
-make deb                                   # builds dist/easylinux_<version>_all.deb
-sudo apt install ./dist/easyset_0.4.0_all.deb
+make deb              # build dist/easyset_<version>_all.deb (needs dpkg-deb)
+sudo apt install ./dist/easyset_*_all.deb
 ```
-Except on a ThinkPad X280, leave out the Synaptics touchpad driver, which can take over from the driver in use (note the `-` at the end):
+On install it applies the system settings (`easyset --system`: GRUB + rollback/boot guard + X280 on an X280), and applies the per-user settings once at each user's next login (keyboard, panel watchdog, Ctrl+C/Ctrl+V). Undo the system side anytime with `sudo easyset --rollback`. Edit `/etc/easyset/easyset.conf` to turn either off (`AUTO_SYSTEM` / `AUTO_USER`).
+
+### Automatic updates (apt repo)
+
+A signed apt repo is published to GitHub Pages on every release (`.github/workflows/apt-repo.yml`). Once added on a machine, `apt upgrade` (and the built-in easyset update manager) will pick up new easyset versions automatically.
+
+Add the repo (signed, once `public.key` is published):
 ```bash
-sudo apt install ./dist/easyset_0.4.0_all.deb xserver-xorg-input-synaptics-
+curl -fsSL https://hyydra.github.io/easyset-linux/public.key | sudo gpg --dearmor -o /usr/share/keyrings/easyset.gpg
+echo "deb [signed-by=/usr/share/keyrings/easyset.gpg] https://hyydra.github.io/easyset-linux stable main" | sudo tee /etc/apt/sources.list.d/easyset.list
+sudo apt update && sudo apt install easyset
 ```
+
+Before the signing key is set up (or for quick local testing), unsigned:
+```bash
+echo "deb [trusted=yes] https://hyydra.github.io/easyset-linux stable main" | sudo tee /etc/apt/sources.list.d/easyset.list
+sudo apt update && sudo apt install easyset
+```
+
+Maintainer one-time setup: GitHub repo **Settings → Pages → Source: GitHub Actions**. For a signed repo add secrets `APT_SIGNING_KEY` (armored private key) and `APT_SIGNING_KEY_ID`; without them the repo is published unsigned (works with `[trusted=yes]`).
 
 ### Start from a clean XFCE
 ```bash
