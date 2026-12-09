@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# opencodeM
 # A tidier XFCE panel to go with the Yaru/elementary theme (per user, no root):
 #   - roomy bar: 48 px high, 32 px icons for the menu button and task list, 22 px status tray icons,
 #     and 4x8 px padding on the panel buttons (bigger click targets)

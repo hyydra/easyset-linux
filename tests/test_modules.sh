@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# opencodeM
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 sandbox
 cd "$TEST_ROOT" || exit 1
