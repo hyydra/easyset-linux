@@ -4,7 +4,10 @@
 #     and 4x8 px padding on the panel buttons (bigger click targets)
 #   - a larger clock: date (11 pt) above the time (15 pt bold)
 #   - the menu button shows its icon plus the word "Start": a wide target that is easy to hit
-#   - bar position locked and no task-list handle: no dotted drag-handle marks at the ends
+#   - bar lives at the bottom of the screen, position locked, no task-list handle (no dotted
+#     drag-handle marks at the ends)
+#   - a home-folder menu, an Application Finder launcher, and a Show Desktop button (far right)
+#     are added to the bar if none is already there
 #   - weather plugin: flat "simplistic" icon set instead of the glossy "liquid" one
 #   - battery plugin: an icon next to the percentage instead of the coloured bar
 #   - taller start (Whisker) menu that fits the screen, without the dark outline (GTK CSS block)
@@ -21,7 +24,7 @@ PANEL_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/panel"
 AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/nm-applet.desktop"
 GTK_CSS="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/gtk.css"
 WEATHER="${EASYLINUX_WEATHER_ICONS:-/usr/share/xfce4/weather/icons}"
-SIZE=48; ICON_SIZE=32; TRAY_ICON_SIZE=22
+SIZE=48; ICON_SIZE=32; TRAY_ICON_SIZE=22; POSITION="p=10;x=0;y=0"
 q() { xfconf-query -c xfce4-panel "$@"; }
 
 # start menu: spacious, fits above the bar (screen height - bar - margin)
@@ -61,6 +64,7 @@ writes() {
         printf '%s/size\tuint\t%s\n' "$panel" "$SIZE"
         printf '%s/icon-size\tuint\t%s\n' "$panel" "$ICON_SIZE"
         printf '%s/position-locked\tbool\ttrue\n' "$panel"
+        printf '%s/position\tstring\t%s\n' "$panel" "$POSITION"
     done
     for id in $(plugin_ids tasklist); do printf '/plugins/plugin-%s/show-handle\tbool\tfalse\n' "$id"; done
     for id in $(plugin_ids whiskermenu); do
@@ -172,6 +176,46 @@ for rc in "$PANEL_DIR"/battery-*.rc; do
     [ -f "$rc" ] || continue
     sed -i 's/^display_icon=.*/display_icon=true/; s/^display_bar=.*/display_bar=false/' "$rc"
 done
+# home folder, Application Finder, and Show Desktop: added once if not already on the bar
+next_id() { q -l 2>/dev/null | sed -n 's|^/plugins/plugin-\([0-9][0-9]*\)$|\1|p' | sort -n | tail -1; }
+has_appfinder() {
+    local id
+    for id in $(plugin_ids launcher); do
+        grep -qs 'xfce4-appfinder' "$PANEL_DIR/launcher-$id"/*.desktop 2>/dev/null && return 0
+    done
+    return 1
+}
+bar="$(panel_paths | head -1)"
+if [ -n "$bar" ]; then
+    new=()
+    if [ -z "$(plugin_ids directorymenu)" ]; then
+        id=$(( $(next_id) + 1 )); q -p "/plugins/plugin-$id" -n -t string -s directorymenu; new+=("$id")
+    fi
+    if ! has_appfinder; then
+        id=$(( $(next_id) + 1 )); q -p "/plugins/plugin-$id" -n -t string -s launcher
+        mkdir -p "$PANEL_DIR/launcher-$id"
+        cat > "$PANEL_DIR/launcher-$id/xfce4-appfinder.desktop" <<'EOF'
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Application Finder
+Comment=Find and launch applications installed on your system
+Exec=xfce4-appfinder
+Icon=org.xfce.appfinder
+Terminal=false
+StartupNotify=true
+Categories=Utility;X-XFCE;
+EOF
+        q -p "/plugins/plugin-$id/items" -n -t string -s xfce4-appfinder.desktop --force-array
+        new+=("$id")
+    fi
+    if [ -z "$(plugin_ids showdesktop)" ]; then
+        id=$(( $(next_id) + 1 )); q -p "/plugins/plugin-$id" -n -t string -s showdesktop; new+=("$id")
+    fi
+    if [ "${#new[@]}" -gt 0 ]; then
+        set_panel_ids "$bar" $(panel_ids "$bar") "${new[@]}"
+    fi
+fi
 # drop the user-name menu button ("actions" plugin) from the panels
 actions="$(plugin_ids actions | paste -sd' ')"
 if [ -n "$actions" ]; then
