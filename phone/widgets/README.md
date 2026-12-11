@@ -1,6 +1,6 @@
 # Phone widgets (Android)
 
-Two home-screen widgets for an Android phone (tested idea: Samsung S22, Android 16):
+Two home-screen widgets for an Android phone (tested on a Samsung S22, Android 16, both switches):
 
 - **WireGuard switch**: turns a WireGuard tunnel on or off. It tells the official WireGuard
   app to do it (the app's intent API), so the app still owns the keys and the tunnel.
