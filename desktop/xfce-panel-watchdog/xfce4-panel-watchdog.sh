@@ -12,24 +12,47 @@ if [ -z "$XAUTHORITY" ]; then
     fi
 fi
 
+read_proc_env() {
+    tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | grep -m 1 "^$2=" | cut -d= -f2-
+}
+
 # As a systemd --user service, this watchdog survives a session switch (log out to a
-# different session without a full logout), so DISPLAY/XAUTHORITY captured once at startup
-# can point at an X server that's gone, or at one that's still alive but running a
-# different (non-XFCE) session -- e.g. the user switched to GNOME. Before every check,
-# re-read DISPLAY/XAUTHORITY from a live xfwm4/xfce4-session process (same trick already
-# used below for SESSION_MANAGER) so the panel only ever gets (re)launched into an XFCE
-# session that is actually running right now; otherwise it segfaults in libX11 on a
-# stale/mismatched auth cookie, or runs with no window manager at all. Returns 1 (and
-# leaves DISPLAY/XAUTHORITY untouched) when no such session exists, so callers can skip
-# acting entirely.
+# different session without a full logout), so DISPLAY/XAUTHORITY/SESSION_MANAGER/XDG_*
+# captured once at startup can point at an X server that's gone, or at one that's still
+# alive but running a different (non-XFCE) session -- e.g. the user switched to GNOME.
+# Before every check, re-read session env from a live xfwm4/xfce4-session process so the
+# panel only ever gets (re)launched into an XFCE session that is actually running right now,
+# and only after the session has passed its startup grace period (checked per-session, so
+# logging out and back into XFCE/Easyset without rebooting never races xfce4-session).
 refresh_display_env() {
-    WM_PID=$(pgrep -u "$(id -u)" -x xfwm4 | head -n 1)
-    [ -n "$WM_PID" ] || WM_PID=$(pgrep -u "$(id -u)" -x xfce4-session | head -n 1)
-    [ -n "$WM_PID" ] && [ -r "/proc/$WM_PID/environ" ] || return 1
-    LIVE_DISPLAY=$(tr '\0' '\n' < "/proc/$WM_PID/environ" | grep '^DISPLAY=' | cut -d= -f2-)
-    LIVE_XAUTHORITY=$(tr '\0' '\n' < "/proc/$WM_PID/environ" | grep '^XAUTHORITY=' | cut -d= -f2-)
-    [ -n "$LIVE_DISPLAY" ] && export DISPLAY="$LIVE_DISPLAY"
-    [ -n "$LIVE_XAUTHORITY" ] && export XAUTHORITY="$LIVE_XAUTHORITY"
+    local session_pid wm_pid env_pid session_age val var
+    session_pid=$(pgrep -u "$(id -u)" -x xfce4-session | head -n 1)
+    wm_pid=$(pgrep -u "$(id -u)" -x xfwm4 | head -n 1)
+    env_pid="${wm_pid:-$session_pid}"
+    [ -n "$env_pid" ] && [ -r "/proc/$env_pid/environ" ] || return 1
+
+    # Per-session startup grace period: xfce4-session launches the real xfce4-panel
+    # itself a few seconds into every login (after D-Bus/Xfconf/at-spi activation).
+    # Without checking the live session's age, a fresh login or session switch races
+    # xfce4-session, spawns a duplicate panel, and crashes xfce4-session with SIGSEGV.
+    local age_pid="${session_pid:-$wm_pid}"
+    session_age=$(ps -o etimes= -p "$age_pid" 2>/dev/null | tr -d ' ')
+    if [ -z "$session_age" ] || [ "$session_age" -lt 20 ]; then
+        return 1
+    fi
+
+    for var in DISPLAY XAUTHORITY; do
+        val=$(read_proc_env "$env_pid" "$var")
+        [ -n "$val" ] && export "$var=$val"
+    done
+    for var in SESSION_MANAGER XDG_CONFIG_HOME XDG_CACHE_HOME XDG_STATE_HOME XDG_CURRENT_DESKTOP; do
+        val=$(read_proc_env "$env_pid" "$var")
+        if [ -n "$val" ]; then
+            export "$var=$val"
+        else
+            unset "$var"
+        fi
+    done
 }
 
 # Ensure single watchdog instance
@@ -48,13 +71,6 @@ log() {
 }
 
 log "XFCE panel watchdog started (PID $$)."
-
-# Grace period: xfce4-session launches the real xfce4-panel itself a few
-# seconds into a fresh login (after D-Bus/Xfconf/at-spi activation). Without
-# this, the watchdog's first check races that startup, sees no panel yet,
-# and launches a second one -- the two instances collide over the panel's
-# D-Bus name and take xfce4-session down with them (segfault, logged out).
-sleep 20
 
 RESTART_COUNT=0
 WINDOW_START=$(date +%s)
@@ -87,17 +103,8 @@ while true; do
                 sleep 10
             fi
 
-            # Export SESSION_MANAGER from running window manager if not present
-            if [ -z "$SESSION_MANAGER" ]; then
-                WM_PID=$(pgrep -u "$(id -u)" -x xfwm4 | head -n 1)
-                if [ -n "$WM_PID" ] && [ -r "/proc/$WM_PID/environ" ]; then
-                    SM=$(tr '\0' '\n' < "/proc/$WM_PID/environ" | grep '^SESSION_MANAGER=' | cut -d= -f2-)
-                    [ -n "$SM" ] && export SESSION_MANAGER="$SM"
-                fi
-            fi
-
             log "xfce4-panel is not running. Restarting..."
-            nohup xfce4-panel >> "$LOG_FILE" 2>&1 &
+            nohup xfce4-panel >> "$LOG_FILE" 2>&1 200>&- &
             sleep 2
         fi
     fi
