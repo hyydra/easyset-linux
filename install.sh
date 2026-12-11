@@ -49,6 +49,7 @@ apply_user() {
         echo "[skip] XFCE not found: panel watchdog and global keyboard layout"
     fi
     step "Windows-style clipboard" bash "$ROOT_DIR/desktop/windows-clipboard/install.sh"
+    step "Desktop widgets (WireGuard switch, mute switch)" bash "$ROOT_DIR/desktop/widgets/install.sh"
     if command -v xfconf-query >/dev/null 2>&1; then
         step "Yaru theme" bash "$ROOT_DIR/desktop/theme/install.sh"
         step "Panel look" bash "$ROOT_DIR/desktop/theme/panel-look.sh"
