@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">easylinux widgets</string>
+    <string name="wg_label">WireGuard switch</string>
+    <string name="mute_label">Mute switch</string>
+    <!-- Name of the tunnel in the WireGuard app; build.sh replaces it with $TUNNEL -->
+    <string name="tunnel">wg0</string>
+    <string name="wg_title">WireGuard</string>
+    <string name="wg_on">Connected</string>
+    <string name="wg_off">Off</string>
+    <string name="wg_working">Working…</string>
+    <string name="mute_on">Silent</string>
+    <string name="mute_off">Ring</string>
+</resources>
