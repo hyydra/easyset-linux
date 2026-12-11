@@ -71,6 +71,10 @@ cd /sys/bus/platform/drivers/ucsi_acpi && echo USBC000:00 | sudo tee unbind >/de
 ```
 Not yet tried **during** a flap, so it is not known whether it clears the stuck state. If it does, the fault is in the UCSI/PD handshake and not in the EC; if only a reboot or full shutdown helps, it is in the EC or the Thunderbolt/PD controller firmware.
 
+**Catch the next episode while it happens:** `hardware/thinkpad-x280/charger-watch.sh install` starts a read-only user service (no root). When the AC state flips 4+ times in 12 s it writes one snapshot to the journal (USB-C mode, PD support, battery, last kernel lines, last resume, recently started units): `journalctl --user -t x280-charger-watch`. Run the rebind above first, then reboot; the snapshot is the evidence for what the trigger was.
+
+**Suspend fails with "Freezing user space processes failed":** a `find` stuck in D state on the rclone Google Drive FUSE mount blocks it (seen 2026-12-10 and 2026-12-11; Wi-Fi is already down while suspending). `sudo desktop/rclone-suspend/install.sh` adds a systemd-sleep hook that stops `rclone-gdrive.service` before sleep and starts it after. Whether the failed suspend also causes the charger state is not known.
+
 Quick check (read-only, one line per second):
 ```bash
 while sleep 1; do echo "$(date +%T) AC=$(cat /sys/class/power_supply/AC/online) $(cat /sys/class/power_supply/BAT0/status) $(cat /sys/class/typec/port1/power_operation_mode) pd=$(cat /sys/class/typec/port1-partner/supports_usb_power_delivery 2>/dev/null)"; done
