@@ -55,6 +55,23 @@ sudo fwupdmgr update <Device ID>          # 14.00 -> 20.00
 
 **Not the cause (checked):** the Linux UCSI driver (`ucsi_acpi`). Unloading and reloading it and replugging made no difference, so do not blacklist it. The battery itself was healthy (84% of design capacity, 166 cycles).
 
+## Charger flaps although the firmware is current: stuck USB-C PD state (measured 2026-12-11)
+
+Not the firmware bug above: Thunderbolt NVM was already **20.0**. The same charger and cable that had worked all day started to "flap", and a reboot fixed it. Measured:
+- `AC/online` flips 1/0 every 1.5-5 s; `BAT0/status` alternates "Discharging" / "Not charging"; the battery lost ~15 W (6.60 -> 6.43 Wh in 40 s) while "plugged in".
+- While flapping: `/sys/class/typec/port1/power_operation_mode` is `3.0A` (plain Type-C current advertisement, no USB-PD contract), `port1-partner/supports_usb_power_delivery` is `no`, `ucsi-source-psy-*` only shows 5 V / 3 A (15 W, too little to run the laptop), `fwupdmgr get-devices` says "System power is too low".
+- After a reboot, with the same charger and cable: `power_operation_mode=usb_power_delivery`, `supports_usb_power_delivery=yes`, charging at ~30 W, stable. So it was a stuck state in the EC / PD / UCSI path, **not** the charger, the cable or the port.
+- Trigger (not proven, timing only): it began right after a long lid-closed suspend (hours). Three episodes on 2026-12-10/11; two cleared by reboot, one recovered by itself after ~47 min.
+
+Ruled out: Thunderbolt firmware (20.0), `ucsi_acpi` / typec / thunderbolt errors in `journalctl -k` (none), `charge_control_*` thresholds (0/100), runtime PM of the controllers (defaults), `lenovo-charge-fix.sh` (last acted 2026-10-30; its udev rule only runs on `add`), tlp / power-profiles-daemon (not running).
+
+**Workaround:** reboot, or shut down fully and unplug for 30 s, then plug in. If it ever persists across that, then suspect the charger, cable or port. Untested ideas for the next time, before rebooting: rebind the UCSI device (`USBC000:00` under `/sys/bus/platform/drivers/ucsi_acpi`) and replug the cable.
+
+Quick check (read-only, one line per second):
+```bash
+while sleep 1; do echo "$(date +%T) AC=$(cat /sys/class/power_supply/AC/online) $(cat /sys/class/power_supply/BAT0/status) $(cat /sys/class/typec/port1/power_operation_mode) pd=$(cat /sys/class/typec/port1-partner/supports_usb_power_delivery 2>/dev/null)"; done
+```
+
 ## Intel ME firmware update (guarded reboot)
 
 The Intel Management Engine update from LVFS is a UEFI capsule: fwupd stages it, and the firmware applies it during the next boot. On this X280 (2026-12-01) the GNOME/Ubuntu firmware app failed with "Invalid file format" for 184.65.3590 -> 184.96.4657, so the update is done with `fwupdmgr`, and the reboot is guarded.
