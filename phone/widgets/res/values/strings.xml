@@ -10,9 +10,8 @@
     <string name="wg_on">Connected</string>
     <string name="wg_off">Off</string>
     <string name="wg_working">Working…</string>
-    <string name="wifidebug_title">Wi-Fi debugging</string>
-    <string name="wifidebug_on">On</string>
-    <string name="wifidebug_off">Off</string>
+    <string name="wifidebug_on">Debug on</string>
+    <string name="wifidebug_off">Debug off</string>
     <string name="wifidebug_denied">Needs adb grant</string>
     <string name="mute_on">Silent</string>
     <string name="mute_off">Ring</string>
