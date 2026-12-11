@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Minimal Windows-11-like Start menu for XFCE/easyset (portable, no app descriptions)."""
-import json, os, subprocess, sys
+import json, os, signal, subprocess, sys
 from pathlib import Path
 import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, Gdk, Gio, GLib, Pango, GdkPixbuf
+
+PID_FILE = Path(os.environ.get('XDG_RUNTIME_DIR') or '/tmp') / 'easylinux-start-menu.pid'
 
 APP_DIRS = [
     Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 'applications',
@@ -217,10 +219,16 @@ class StartMenu(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_keep_above(True)
-        self.set_type_hint(Gdk.WindowTypeHint.POPUP_MENU)
+        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+        self.set_accept_focus(True)
+        self.set_focus_on_map(True)
         self.set_resizable(False)
         self.set_keep_above(False)          # do not sit above the panel
         self.set_title('easyset Start')
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.FOCUS_CHANGE_MASK)
+        self._closing = False
+        self._was_active = False
+        self._grab_retries = 0
         self.apps = load_apps()
         self.conf = load_conf()
         self.filtered = None
@@ -324,9 +332,13 @@ class StartMenu(Gtk.Window):
 
         self.apply_css()
         self.populate()
+        self.connect('map-event', self.on_map)
+        self.connect('button-press-event', self.on_button_press)
+        self.connect('grab-broken-event', self.on_grab_broken)
         self.connect('key-press-event', self.on_key)
-        self.connect('focus-out-event', lambda *a: Gtk.main_quit())
-        self.connect('destroy', Gtk.main_quit)
+        self.connect('focus-out-event', self.on_focus_out)
+        self.connect('notify::is-active', self.on_active_changed)
+        self.connect('destroy', lambda *a: self.close_menu())
 
     def apply_css(self):
         css = b"""
@@ -444,27 +456,89 @@ class StartMenu(Gtk.Window):
         self.show_all_apps = not self.show_all_apps
         self.populate()
 
+    def close_menu(self):
+        if self._closing:
+            return
+        self._closing = True
+        try:
+            display = self.get_display()
+            seat = display.get_default_seat() if display else None
+            if seat:
+                seat.ungrab()
+        except Exception:
+            pass
+        self.hide()
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        Gtk.main_quit()
+
+    def _grab_pointer(self):
+        if self._closing:
+            return False
+        gdk_win = self.get_window()
+        display = self.get_display()
+        seat = display.get_default_seat() if display else None
+        if not gdk_win or not seat:
+            return False
+        status = seat.grab(gdk_win, Gdk.SeatCapabilities.POINTER, True, None, None, None)
+        if status == Gdk.GrabStatus.SUCCESS:
+            return False
+        if self._grab_retries < 15:
+            self._grab_retries += 1
+            GLib.timeout_add(30, self._grab_pointer)
+        return False
+
+    def on_map(self, *_args):
+        self.present_with_time(Gdk.CURRENT_TIME)
+        self.search.grab_focus()
+        self._grab_pointer()
+        return False
+
+    def on_button_press(self, _widget, event):
+        wx, wy = self.get_position()
+        ww, wh = self.get_size()
+        if not (wx <= event.x_root < wx + ww and wy <= event.y_root < wy + wh):
+            self.close_menu()
+            return True
+        return False
+
+    def on_grab_broken(self, _widget, event):
+        # Only dismiss if another application stole the grab (not an internal popup).
+        if getattr(event, 'grab_window', None) is None:
+            self.close_menu()
+        return False
+
+    def on_focus_out(self, _widget, _event):
+        self.close_menu()
+        return False
+
+    def on_active_changed(self, *_args):
+        if self.is_active():
+            self._was_active = True
+        elif self._was_active:
+            self.close_menu()
+
     def launch(self, app):
         # remember recent
         rec = [app['id']] + [x for x in self.conf.get('recent', []) if x != app['id']]
         self.conf['recent'] = rec[:10]
         try: save_conf(self.conf)
         except Exception: pass
+        self.close_menu()
         try:
             Gio.DesktopAppInfo.new(app['id']).launch([], None)
         except Exception:
             try: subprocess.Popen(['gtk-launch', app['id']])
             except Exception: pass
-        Gtk.main_quit()
 
     def on_power(self, _btn, cmd):
+        self.close_menu()
         try: subprocess.Popen(cmd)
         except Exception: pass
-        Gtk.main_quit()
 
     def on_key(self, _w, event):
         if event.keyval == Gdk.KEY_Escape:
-            Gtk.main_quit(); return True
+            self.close_menu(); return True
         return False
 
     def position_window(self):
@@ -501,12 +575,57 @@ class StartMenu(Gtk.Window):
         self.set_default_size(w, h)
         self.move(px, py)
 
+def _is_start_menu_pid(pid):
+    try:
+        cmdline = Path(f'/proc/{pid}/cmdline').read_bytes().decode('utf-8', 'ignore')
+        return 'easylinux-start-menu' in cmdline
+    except Exception:
+        return False
+
+def _toggle_existing():
+    if not PID_FILE.exists():
+        return False
+    try:
+        pid = int(PID_FILE.read_text().strip())
+    except Exception:
+        return False
+    if pid != os.getpid() and _is_start_menu_pid(pid):
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return False
+        except Exception:
+            pass
+        try:
+            PID_FILE.unlink()
+        except OSError:
+            pass
+        return True
+    return False
+
 def main():
-    # toggle: if already running, exit (simple)
+    if _toggle_existing():
+        return
+    try:
+        PID_FILE.write_text(str(os.getpid()))
+    except OSError:
+        pass
     win = StartMenu()
-    win.position_window()
-    win.show_all()
-    Gtk.main()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, lambda: (win.close_menu(), False)[1])
+        except Exception:
+            pass
+    try:
+        win.position_window()
+        win.show_all()
+        Gtk.main()
+    finally:
+        try:
+            if PID_FILE.exists() and PID_FILE.read_text().strip() == str(os.getpid()):
+                PID_FILE.unlink()
+        except OSError:
+            pass
 
 if __name__ == '__main__':
     main()
