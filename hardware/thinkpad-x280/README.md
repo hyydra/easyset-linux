@@ -65,7 +65,11 @@ Not the firmware bug above: Thunderbolt NVM was already **20.0**. The same charg
 
 Ruled out: Thunderbolt firmware (20.0), `ucsi_acpi` / typec / thunderbolt errors in `journalctl -k` (none), `charge_control_*` thresholds (0/100), runtime PM of the controllers (defaults), `lenovo-charge-fix.sh` (last acted 2026-10-30; its udev rule only runs on `add`), tlp / power-profiles-daemon (not running).
 
-**Workaround:** reboot, or shut down fully and unplug for 30 s, then plug in. If it ever persists across that, then suspect the charger, cable or port. Untested ideas for the next time, before rebooting: rebind the UCSI device (`USBC000:00` under `/sys/bus/platform/drivers/ucsi_acpi`) and replug the cable.
+**Workaround:** reboot, or shut down fully and unplug for 30 s, then plug in. If it ever persists across that, then suspect the charger, cable or port. **Try before rebooting** (root, safe: tested 2026-12-11 on a healthy charger, PD came back within 6 s and stayed stable for 20 samples, no kernel errors): rebind the UCSI device, then replug the cable.
+```bash
+cd /sys/bus/platform/drivers/ucsi_acpi && echo USBC000:00 | sudo tee unbind >/dev/null && sleep 3 && echo USBC000:00 | sudo tee bind >/dev/null
+```
+Not yet tried **during** a flap, so it is not known whether it clears the stuck state. If it does, the fault is in the UCSI/PD handshake and not in the EC; if only a reboot or full shutdown helps, it is in the EC or the Thunderbolt/PD controller firmware.
 
 Quick check (read-only, one line per second):
 ```bash
