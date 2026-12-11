@@ -437,7 +437,10 @@ XDG_DATA_HOME="$SB/mi" bash "$MI" --undo > /dev/null 2>&1
 assert_no_file "$D" "--undo removes the overlay"
 
 echo "-- standalone icon theme package"
-(cd "$TEST_ROOT" && bash packaging/build-icons.sh >/dev/null 2>&1); IC="dist/easyset-icons-$(cat VERSION).tar.gz"
+if ! (cd "$TEST_ROOT" && bash packaging/build-icons.sh >"$SB/icons.log" 2>&1); then
+    cat "$SB/icons.log"
+fi
+IC="dist/easyset-icons-$(cat VERSION).tar.gz"
 assert_file "$IC" "make icons builds the tarball"
 tar -tzf "$IC" > "$SB/ic"
 assert_contains "$SB/ic" "easyset/index.theme" "it has an index.theme"

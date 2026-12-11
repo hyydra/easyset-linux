@@ -146,6 +146,25 @@ def battery(percent, charging, symbolic=False, missing=False, ink=None):
     return "\n".join(parts) + "\n"
 
 
+def png_renderer_available():
+    """True when GdkPixbuf can actually render SVG, not just import gi.
+
+    CI images often ship python3-gi without the librsvg gdk-pixbuf loader, so a
+    successful import is not enough: try a tiny render. Without this the icon
+    tarball was never produced in GitHub Actions and the whole test job failed.
+    """
+    try:
+        import gi
+        gi.require_version('GdkPixbuf', '2.0')
+        from gi.repository import GdkPixbuf
+        loader = GdkPixbuf.PixbufLoader.new_with_type('svg')
+        loader.write(b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>')
+        loader.close()
+        return loader.get_pixbuf() is not None
+    except Exception:
+        return False
+
+
 def render_png(svg_text, out_path, size):
     try:
         import gi
@@ -163,6 +182,11 @@ def render_png(svg_text, out_path, size):
 
 
 def main(out, make_png=False, ink=INK):
+    if make_png and not png_renderer_available():
+        print("warning: SVG->PNG renderer unavailable (need python3-gi, "
+              "gir1.2-gdkpixbuf-2.0 and librsvg2-common); building SVG-only icons",
+              file=sys.stderr)
+        make_png = False
     d = os.path.join(out, "scalable")
     os.makedirs(d, exist_ok=True)
     written = set()

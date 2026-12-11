@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install test dependencies
-        run: sudo apt-get update && sudo apt-get install -y grub-common shellcheck
+        run: sudo apt-get update && sudo apt-get install -y grub-common shellcheck python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common
       - name: Run tests
         run: make test
       - name: shellcheck (advisory)

@@ -12,7 +12,7 @@ jobs:
       - name: Check tag matches VERSION
         run: test "v$(cat VERSION)" = "${GITHUB_REF_NAME}"
       - name: Install test dependencies
-        run: sudo apt-get update && sudo apt-get install -y grub-common
+        run: sudo apt-get update && sudo apt-get install -y grub-common python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common
       - name: Run tests
         run: make test
       - name: Build packages
