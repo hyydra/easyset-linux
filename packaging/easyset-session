@@ -1,0 +1,15 @@
+#!/bin/sh
+# The "Easyset" entry at the login screen: Xfce with easyset's look, panel and safety-net
+# daemons. Settings go in their own profile (~/.easyset) instead of the normal ~/.config, so
+# the stock "Xfce Session" (from the xfce4-session package, never touched by easyset) stays
+# exactly as the distribution ships it, even after easyset is installed and used from here.
+# Every easyset script already reads XDG_CONFIG_HOME/XDG_CACHE_HOME/XDG_STATE_HOME, so setting
+# them here is enough; /etc/xdg/autostart/easyset-user.desktop (OnlyShowIn=Easyset) applies the
+# per-user settings into this profile on first use.
+set -eu
+PROFILE="$HOME/.easyset"
+export XDG_CONFIG_HOME="$PROFILE/config"
+export XDG_CACHE_HOME="$PROFILE/cache"
+export XDG_STATE_HOME="$PROFILE/state"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+exec startxfce4

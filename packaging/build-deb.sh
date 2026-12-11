@@ -16,7 +16,7 @@ mkdir -p "$STAGE/DEBIAN" dist
 SIZE="$(du -sk --exclude=DEBIAN "$STAGE" | cut -f1)"
 sed -e "s/@VERSION@/$VERSION/" -e "s/@SIZE@/$SIZE/" packaging/debian/control.in > "$STAGE/DEBIAN/control"
 install -m 755 packaging/debian/postinst "$STAGE/DEBIAN/postinst"
-echo /etc/easyset/easyset.conf > "$STAGE/DEBIAN/conffiles"
+printf '%s\n' /etc/easyset/easyset.conf /etc/lightdm/lightdm.conf.d/90-easyset.conf > "$STAGE/DEBIAN/conffiles"
 
 dpkg-deb --root-owner-group --build "$STAGE" "dist/easyset_${VERSION}_all.deb" >/dev/null
 echo "Built dist/easyset_${VERSION}_all.deb"

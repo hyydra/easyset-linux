@@ -1,0 +1,8 @@
+[Desktop Entry]
+Version=1.0
+Name=Easyset
+Comment=Xfce with easyset's look, panel and safety-net daemons, kept in their own profile
+Exec=@PREFIX@/bin/easyset-session
+TryExec=@PREFIX@/bin/easyset-session
+Type=Application
+DesktopNames=XFCE;Easyset

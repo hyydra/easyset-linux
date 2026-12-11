@@ -31,4 +31,4 @@ if [ -n "${EASYLINUX_NO_PKG:-}" ]; then echo "[skip] package installation disabl
 # only packages that exist in the archive of this release (names differ between releases)
 avail=""; for p in $missing; do apt-cache show "$p" >/dev/null 2>&1 && avail="$avail $p" || echo "[i] $p is not in this release's archive, skipped"; done
 [ -n "$avail" ] && DEBIAN_FRONTEND=noninteractive apt-get install -y $avail
-echo "[✓] XFCE installed; log out and choose the 'Xfce Session' at the login screen"
+echo "[✓] XFCE installed; log out and choose 'Easyset' (default) or 'Xfce Session' at the login screen"
