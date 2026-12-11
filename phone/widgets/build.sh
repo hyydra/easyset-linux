@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and install the phone widgets (WireGuard switch, iPhone-style mute switch).
+# Build and install the phone widgets (WireGuard switch, Wi-Fi debugging switch, iPhone-style mute switch).
 #
 #   build.sh [--tunnel NAME] [--no-install]
 #
@@ -67,6 +67,9 @@ adb install -r "$OUT/easylinux-widgets.apk"
 # The WireGuard app only obeys apps that hold its CONTROL_TUNNELS permission.
 adb shell pm grant "$PKG" com.wireguard.android.permission.CONTROL_TUNNELS \
     || echo "[!] could not grant CONTROL_TUNNELS (is the WireGuard app installed?)"
+# Switching Wireless debugging needs WRITE_SECURE_SETTINGS, which only adb can grant.
+adb shell pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS \
+    || echo "[!] could not grant WRITE_SECURE_SETTINGS: the Wi-Fi debugging switch will not work"
 # Setting the ringer to silent needs Do Not Disturb access; without it the switch only vibrates.
 adb shell cmd notification allow_dnd "$PKG" \
     || echo "[!] could not grant Do Not Disturb access: the mute switch will only vibrate"

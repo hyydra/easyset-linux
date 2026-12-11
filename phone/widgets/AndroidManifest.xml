@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="com.wireguard.android.permission.CONTROL_TUNNELS" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
     <application android:label="@string/app_name">
 
@@ -21,6 +22,16 @@
                 android:resource="@xml/wg_widget_info" />
         </receiver>
         <receiver android:name=".WgWidget$Toggle" android:exported="false" />
+
+        <receiver android:name=".WifiDebugWidget" android:exported="true"
+            android:label="@string/wifidebug_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/wifidebug_widget_info" />
+        </receiver>
+        <receiver android:name=".WifiDebugWidget$Toggle" android:exported="false" />
 
         <receiver android:name=".MuteWidget" android:exported="true"
             android:label="@string/mute_label">

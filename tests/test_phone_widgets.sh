@@ -13,10 +13,13 @@ for f in "$W"/AndroidManifest.xml "$W"/res/*/*.xml; do
         bad "well-formed $f"
     fi
 done
-for r in WgWidget WgWidget\$Toggle MuteWidget MuteWidget\$Toggle; do
+for r in WgWidget WgWidget\$Toggle WifiDebugWidget WifiDebugWidget\$Toggle MuteWidget MuteWidget\$Toggle; do
     assert_contains "$W/AndroidManifest.xml" "\".$r\"" "manifest declares .$r"
 done
 assert_contains "$W/AndroidManifest.xml" 'android:name=".WgWidget$Toggle" android:exported="false"' "toggle receivers are not exported"
+assert_contains "$W/AndroidManifest.xml" 'android:name=".WifiDebugWidget$Toggle" android:exported="false"' "Wi-Fi debugging toggle is not exported"
+assert_contains "$W/AndroidManifest.xml" 'android.permission.WRITE_SECURE_SETTINGS' "manifest asks for the secure-settings permission"
+assert_contains "$W/build.sh" 'pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS' "build.sh grants it over adb"
 assert_contains "$W/res/values/strings.xml" '<string name="tunnel">' "tunnel name is a build-time string"
 
 echo "-- phone widgets: build (needs the Android tools, skipped otherwise)"
