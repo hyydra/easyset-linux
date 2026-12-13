@@ -97,7 +97,7 @@ def _glyphs(ink):
     "bell": ('<path d="M6.5 16.5v-5a5.5 5.5 0 0 1 11 0v5l1.5 1.5H5zM10 20.5a2 2 0 0 0 4 0"/>', "notification-new notification-message-email preferences-system-notifications"),
     "update": ('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5"/>',
                "software-update-available software-update-urgent system-software-update update-notifier livepatch system-software-install"),
-    "note": ('<path d="M5 4.5h14v10l-5 5H5z"/><path d="M14 19.5v-5h5M8.5 9h7M8.5 12.5h4"/>', "xfce4-notes-plugin org.xfce.notes xfce4-notes accessories-notes"),
+    "note": ('<path d="M5 4.5h14v10l-5 5H5z"/><path d="M14 19.5v-5h5M8.5 9h7M8.5 12.5h4"/>', "xfce4-notes-plugin org.xfce.notes xfce4-notes accessories-notes org.xfce.notes.tray org.xfce.notes.menu org.xfce.notes.menu-active org.xfce.notes.logo org.xfce.panel.notes"),
     "clock": ('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', "preferences-system-time appointment-soon org.xfce.panel.clock x-office-calendar"),
     "lock": ('<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>', "system-lock-screen changes-prevent"),
     "logout": ('<path d="M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4M14.5 8l4 4-4 4M18.5 12H9.5"/>', "system-log-out"),

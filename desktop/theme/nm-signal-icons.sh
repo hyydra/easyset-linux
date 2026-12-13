@@ -25,7 +25,7 @@ MARK="$OUT/.easylinux-nm-signal"
 if [ "${1:-}" = --undo ]; then
     if [ -f "$MARK" ]; then
         for s in $SIZES; do
-            for m in $MAP; do rm -f "$OUT/${s}x${s}/apps/nm-signal-${m%%:*}.png"; done
+            for m in $MAP; do rm -f "$OUT/${s}x${s}/apps/nm-signal-${m%%:*}.png" "$OUT/${s}x${s}/apps/nm-signal-${m%%:*}-secure.png"; done
         done
         rm -f "$MARK"
         echo "[✓] Wi-Fi signal icons restored to the defaults"
@@ -68,7 +68,10 @@ for m in mapping:
     if not p: continue
     for s in sizes:
         d = os.path.join(out, '%sx%s' % (s, s), 'apps'); os.makedirs(d, exist_ok=True)
-        GdkPixbuf.Pixbuf.new_from_file_at_size(p, int(s), int(s)).savev(os.path.join(d, 'nm-signal-%s.png' % num), 'png', [], [])
+        pix = GdkPixbuf.Pixbuf.new_from_file_at_size(p, int(s), int(s))
+        # nm-applet asks for the "-secure" name on encrypted networks; without it the old blue bars show
+        for suffix in ('', '-secure'):
+            pix.savev(os.path.join(d, 'nm-signal-%s%s.png' % (num, suffix)), 'png', [], [])
 PY
 touch "$MARK"
 gtk-update-icon-cache -f -t "$OUT" >/dev/null 2>&1 || true

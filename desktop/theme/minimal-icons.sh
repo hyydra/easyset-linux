@@ -29,7 +29,10 @@ if [ ! -f "$MAKE" ]; then
 fi
 
 build_variant() {
-    local DIR="$1" INK="$2" NAME="$3" COMMENT="$4"
+    # Build next to the installed theme and swap it in only when something changed, so programs
+    # that are starting right now (this runs at every login) never find an empty or half-built theme.
+    local FINAL="$1" INK="$2" NAME="$3" COMMENT="$4"
+    local DIR="$FINAL.new"
     rm -rf "$DIR"; mkdir -p "$DIR/status/scalable" "$DIR/status/symbolic" "$DIR/places/scalable" "$DIR/devices/scalable" "$DIR/scalable"
 
     python3 -I - "$DIR" "$INK" <<'PY'
@@ -104,6 +107,12 @@ Type=Scalable
 Context=Applications
 EOF
     gtk-update-icon-cache -f -t "$DIR" >/dev/null 2>&1 || true
+
+    if [ -d "$FINAL" ] && diff -rq -x icon-theme.cache "$DIR" "$FINAL" >/dev/null 2>&1; then
+        rm -rf "$DIR"
+    else
+        rm -rf "$FINAL" && mv "$DIR" "$FINAL"
+    fi
 }
 
 # Dark icons for light mode, white icons for dark mode.
