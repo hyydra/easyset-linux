@@ -178,6 +178,15 @@ f3.unlink()
 sm.sync_recent_state(conf, apps, xbel_paths=[xbel], running_apps={}, whisker_ids=[])
 items6 = sm.build_recent_items(conf, apps, xbel_files=sm.parse_xbel([xbel])[0], now=now + 40)
 check(all(it['key'] != f'file:{f3.resolve()}' for it in items6), 'deleted file automatically vanishes from Recent')
+
+# Window placement: the menu stays inside the work area (screen minus panel), above the taskbar
+x, y, w, h = sm.fit_menu_geometry(0, 0, 1280, 671)   # X280 at 1280x720 with a 49 px bottom panel
+check(y + h <= 671, 'menu bottom edge stays above the bottom panel')
+check(y >= 0 and x >= 0 and x + w <= 1280, 'menu stays inside the work area')
+x, y, w, h = sm.fit_menu_geometry(0, 0, 1920, 1032)
+check((w, h) == (700, 620) and y + h <= 1032, 'menu keeps its normal size on a big screen')
+x, y, w, h = sm.fit_menu_geometry(0, 40, 500, 400)   # small screen, panel on top
+check(y >= 40 and y + h <= 440 and w <= 500 and h <= 400, 'menu shrinks to fit a small work area')
 PY
 
 while IFS='|' read -r status msg; do

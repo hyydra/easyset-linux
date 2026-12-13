@@ -896,6 +896,15 @@ def file_icon_pixbuf(path, mime, size, fg_hex=None):
     return icon_pixbuf('folder' if is_dir else 'text-x-generic', size, fg_hex)
 
 
+def fit_menu_geometry(wa_x, wa_y, wa_w, wa_h, w=700, h=620, margin=8, left=16):
+    """Bottom-left position and size of the menu, kept inside the work area (above the panel)."""
+    w = max(1, min(w, wa_w - 2 * margin))
+    h = max(1, min(h, wa_h - 2 * margin))
+    x = min(wa_x + left, wa_x + wa_w - w)
+    y = wa_y + wa_h - h - margin
+    return x, y, w, h
+
+
 if HAS_GTK:
     class StartMenu(Gtk.Window):
         def __init__(self):
@@ -961,7 +970,7 @@ if HAS_GTK:
             self.pin_sc = Gtk.ScrolledWindow()
             self.pin_sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
             self.pin_sc.get_style_context().add_class('app-area')
-            self.pin_sc.set_min_content_height(190)
+            self.pin_sc.set_min_content_height(130)
             self.flow = Gtk.FlowBox()
             self.flow.set_valign(Gtk.Align.START)
             self.flow.set_max_children_per_line(6)
@@ -1548,30 +1557,9 @@ if HAS_GTK:
             pointer = seat.get_pointer()
             screen, x, y = pointer.get_position()
             monitor = display.get_monitor_at_point(x, y)
-            geo = monitor.get_geometry()
-
-            # Panel height — use xfconf (xfce4-panel default is 56)
-            try:
-                pf = subprocess.run(
-                    ['xfconf-query', '-c', 'xfce4-panel', '-p', '/panels/0/panel-size',
-                     '-n', '-t', 'int', '--'],
-                    capture_output=True, text=True, timeout=3,
-                )
-                panel_h = int(pf.stdout.strip()) if pf.returncode == 0 else 56
-            except Exception:
-                panel_h = 56
-            panel_h += 8   # small gap
-
-            w, h = 700, 620
-            # Clamp Y so the bottom edge never goes into the panel zone
-            max_py = geo.y + geo.height - panel_h - h
-            px = geo.x + 16
-            py = max_py
-            if py < geo.y + 10:
-                py = geo.y + 10
-            # Also clamp X so it stays on-screen
-            if px + w > geo.x + geo.width:
-                px = geo.x + geo.width - w
+            # The work area is the monitor minus the panels, whatever their size or side.
+            wa = monitor.get_workarea()
+            px, py, w, h = fit_menu_geometry(wa.x, wa.y, wa.width, wa.height)
             self.set_default_size(w, h)
             self.move(px, py)
 
