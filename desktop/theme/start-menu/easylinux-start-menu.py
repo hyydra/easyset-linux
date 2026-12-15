@@ -926,6 +926,11 @@ if HAS_GTK:
             self._context_menu_open = False
             self._xbel_monitors = []
             self._refresh_timer = None
+            # Resident mode: the process stays alive and close_menu() only hides the window.
+            self.resident = False
+            self._closed_at = 0.0
+            self._dirty = False
+            self._power_imgs = []
 
             self.apps = load_apps()
             self.conf = load_conf()
@@ -1038,6 +1043,7 @@ if HAS_GTK:
                 if pb:
                     img = Gtk.Image.new_from_pixbuf(pb)
                     img.set_pixel_size(18)
+                    self._power_imgs.append((img, icon))
                 else:
                     img = Gtk.Image.new_from_icon_name('system-shutdown-symbolic', Gtk.IconSize.BUTTON)
                 b.add(img)
@@ -1076,6 +1082,7 @@ if HAS_GTK:
 
         def _on_xbel_changed(self, *_args):
             if self._closing:
+                self._dirty = True
                 return
             if self._refresh_timer is not None:
                 GLib.source_remove(self._refresh_timer)
@@ -1401,10 +1408,70 @@ if HAS_GTK:
                 self.show_all_apps = False
             self.populate()
 
+        def quit(self):
+            """Really exit (resident mode: SIGTERM/SIGINT)."""
+            self.resident = False
+            self._closing = False
+            self.close_menu()
+
+        def is_open(self):
+            return self.resident and not self._closing
+
+        def open_menu(self):
+            """Show the menu again (resident mode). Cheap: the widgets already exist."""
+            if not self._closing:
+                return
+            self._closing = False
+            self._was_active = False
+            self._grab_retries = 0
+            self._context_menu_open = False
+            self.show_all_apps = False
+            self.show_more_recent = False
+            self.search.set_text('')
+            self.apps = load_apps() if self._dirty else self.apps
+            self._dirty = False
+            self._sync_recent(save=True)
+            self._refresh_power_icons()
+            self.position_window()
+            self.show_all()
+            self.populate()          # after show_all(): populate() hides the sections it does not need
+            self.present_with_time(Gdk.CURRENT_TIME)
+
+        def toggle_menu(self):
+            if self.is_open():
+                self.close_menu()
+            elif time.monotonic() - self._closed_at > 0.3:
+                # a click that just dismissed the menu must not reopen it straight away
+                self.open_menu()
+
+        def _refresh_power_icons(self):
+            fg = _fg_hex(self)
+            for img, icon in self._power_imgs:
+                pb = _power_icon(icon, 18, fg) or icon_pixbuf(icon, 18, fg)
+                if pb:
+                    img.set_from_pixbuf(pb)
+
         def close_menu(self):
             if self._closing:
                 return
             self._closing = True
+            self._closed_at = time.monotonic()
+            if self.resident:
+                if self._refresh_timer is not None:
+                    try:
+                        GLib.source_remove(self._refresh_timer)
+                    except Exception:
+                        pass
+                    self._refresh_timer = None
+                try:
+                    display = self.get_display()
+                    seat = display.get_default_seat() if display else None
+                    if seat:
+                        seat.ungrab()
+                except Exception:
+                    pass
+                self.hide()
+                return
             if self._refresh_timer is not None:
                 try:
                     GLib.source_remove(self._refresh_timer)
@@ -1572,47 +1639,79 @@ def _is_start_menu_pid(pid):
         return False
 
 
-def _toggle_existing():
-    if not PID_FILE.exists():
-        return False
+def _running_daemon_pid():
+    """PID of a live resident start menu, or None."""
     try:
         pid = int(PID_FILE.read_text().strip())
     except Exception:
-        return False
+        return None
     if pid != os.getpid() and _is_start_menu_pid(pid):
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except ProcessLookupError:
-            return False
-        except Exception:
-            pass
-        try:
-            PID_FILE.unlink()
-        except OSError:
-            pass
-        return True
-    return False
+        return pid
+    return None
+
+
+def _toggle_existing():
+    """Ask a resident start menu to show/hide itself (SIGUSR1). True if one took it."""
+    pid = _running_daemon_pid()
+    if pid is None:
+        return False
+    try:
+        os.kill(pid, signal.SIGUSR1)
+    except ProcessLookupError:
+        return False
+    except Exception:
+        pass
+    return True
 
 
 def main():
     if not HAS_GTK:
         raise SystemExit('GTK3 (python3-gi) is required to run easylinux-start-menu')
+    import sys
+    daemon_only = '--daemon' in sys.argv[1:]
     if _toggle_existing():
-        return
+        return                      # a resident instance handles it (no-op for --daemon)
+    state = {'win': None}
+
+    def on_toggle():
+        if state['win'] is not None:
+            state['win'].toggle_menu()
+        return True                 # keep the signal source
+
+    def on_quit():
+        if state['win'] is not None:
+            state['win'].quit()
+        else:
+            Gtk.main_quit()
+        return False
+
+    # Handlers first: a SIGUSR1 that arrives while the window is still being built
+    # must be queued, not kill the process.
+    GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, on_toggle)
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, on_quit)
     try:
         PID_FILE.write_text(str(os.getpid()))
     except OSError:
         pass
-    win = StartMenu()
-    for sig in (signal.SIGTERM, signal.SIGINT):
+    try:
+        win = StartMenu()
+        win.resident = True
+        state['win'] = win
         try:
-            GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, lambda: (win.close_menu(), False)[1])
+            Gio.AppInfoMonitor.get().connect('changed', lambda *_: setattr(win, '_dirty', True))
         except Exception:
             pass
-    try:
-        win.position_window()
-        win.show_all()
-        win.populate()
+        if daemon_only:
+            win._closing = True      # hidden until the first SIGUSR1
+            try:
+                win.realize()        # create the X window now so the first show is quick
+            except Exception:
+                pass
+        else:
+            win.position_window()
+            win.show_all()
+            win.populate()
         Gtk.main()
     finally:
         try:
