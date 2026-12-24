@@ -38,10 +38,14 @@ for f in "$LISTS"/*InRelease "$LISTS"/*_Release; do
     [ -f "$f" ] || continue
     origin="$(sed -n 's/^Origin: //p' "$f" | head -1)"
     suite="$(sed -n 's/^Suite: //p' "$f" | head -1)"
-    [ -n "$origin" ] && [ -n "$suite" ] || continue
-    case "$origin$suite" in *,*|*\"*) continue ;; esac     # cannot be written as a pattern
-    case "$suite" in *backports*|*proposed*) continue ;; esac   # only what the vendor ships as stable
-    patterns+=("origin=$origin,suite=$suite")
+    codename="$(sed -n 's/^Codename: //p' "$f" | head -1)"
+    [ -n "$origin" ] || continue
+    key=suite; value="$suite"
+    [ -n "$value" ] || { key=codename; value="$codename"; }   # some vendors (Tailscale) give only a codename
+    [ -n "$value" ] || continue
+    case "$origin$value" in *,*|*\"*) continue ;; esac     # cannot be written as a pattern
+    case "$value" in *backports*|*proposed*) continue ;; esac   # only what the vendor ships as stable
+    patterns+=("origin=$origin,$key=$value")
 done
 
 mkdir -p "$(dirname "$CONF")"

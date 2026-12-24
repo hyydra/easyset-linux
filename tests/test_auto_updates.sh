@@ -10,6 +10,7 @@ printf 'Origin: Ubuntu\nSuite: resolute-updates\n' > "$L/archive_resolute-update
 printf 'Origin: Ubuntu\nSuite: resolute-backports\n' > "$L/archive_resolute-backports_InRelease"
 printf 'Origin: Google LLC\nLabel: Google\nSuite: stable\n' > "$L/dl.google.com_InRelease"
 printf 'Origin: Odd,Vendor\nSuite: stable\n' > "$L/odd_InRelease"
+printf 'Origin: Tailscale\nLabel: Tailscale\nCodename: resolute\n' > "$L/pkgs.tailscale.com_InRelease"
 printf 'Label: no origin here\nSuite: stable\n' > "$L/noorigin_InRelease"
 export ES_APT_LISTS="$L" EASYLINUX_ETC="$SB/etc"
 C="$SB/etc/apt/apt.conf.d/51easylinux-auto-updates"
@@ -25,7 +26,8 @@ assert_contains "$C" '"origin=Ubuntu,suite=resolute-updates";' "Ubuntu updates a
 assert_contains "$C" '"origin=Google LLC,suite=stable";' "a third-party repository is allowed"
 assert_lacks "$C" 'backports' "backports are left out"
 assert_lacks "$C" 'Odd' "an origin that cannot be written as a pattern is left out"
-assert_eq "$(grep -c '"origin=' "$C")" 3 "exactly the three expected repositories"
+assert_contains "$C" '"origin=Tailscale,codename=resolute";' "a repository with only a codename is allowed"
+assert_eq "$(grep -c '"origin=' "$C")" 4 "exactly the four expected repositories"
 
 echo "-- user part (Flatpak)"
 mkdir -p "$SB/bin" "$SB/home"
