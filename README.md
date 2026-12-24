@@ -16,6 +16,18 @@ Take a fresh Linux install and make it behave the way you expect, in one command
 4. Honest output: what was changed, what was skipped, what was not tested.
 5. Verified sources only: packages come from the distribution's official, signed archive (or Lenovo's firmware via LVFS); no third-party snaps, PPAs or downloads.
 
+## Supported systems
+
+| System | State |
+| --- | --- |
+| Ubuntu (and derivatives such as Mint) with XFCE, GRUB, systemd | **Supported.** Developed and used daily on a ThinkPad X280 (Ubuntu 26.04). |
+| Debian with XFCE, GRUB, systemd | **Expected to work**, tested only by the sandboxed tests in CI (Debian stable and testing). |
+| Other distributions (Fedora, Arch, ...), other boot loaders (systemd-boot), other init systems | **Untested.** The system modules skip what they do not recognise; use `easyset --dry-run --all` first. |
+| Wayland sessions | **Untested.** Several desktop modules assume X11. |
+| Hardware | Model-specific fixes exist for the **ThinkPad X280** only and run only there. Everything else is detected by capability (for example the charge limit needs the `charge_control_*` thresholds) and skipped when missing. |
+
+The CI runs the sandboxed tests inside Ubuntu 24.04, Ubuntu rolling, Debian stable and Debian testing (advisory legs). That checks the scripts, not real hardware: nothing here replaces trying it on the machine, so read `easyset --doctor` and the `--dry-run` output first. Working on your laptop? Open an issue with the `easyset --doctor` output so it can be listed here.
+
 ## XFCE is the base
 
 easyset linux is built on top of **XFCE**: the look (theme, icons, panel, desktop layout) and the settings are XFCE-based, and the hardware and safety layers work on any Linux. On a machine without XFCE, `sudo easyset --xfce` installs it from the distribution's official archive (also part of `--system`), then `easyset --user` applies the look. `easyset --doctor` shows what a machine has before anything is changed. Hardware/system modules detect the machine and skip what does not apply.
