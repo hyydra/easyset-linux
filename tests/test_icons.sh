@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Generated icon set: XFCE names are covered, the charging bolt is solid with a gap, weather theme exists.
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+sandbox
+cd "$TEST_ROOT"
+python3 -c 'import gi' 2>/dev/null || { echo "  skip  python3-gi not installed"; exit 0; }
+
+OUT="$SB/icons"
+python3 -I desktop/theme/make-icons.py "$OUT" --ink '#ffffff' --weather > "$SB/out" 2>&1 || { cat "$SB/out"; exit 1; }
+D="$OUT/scalable"
+
+echo "-- XFCE and weather names"
+for n in weather-clear weather-few-clouds-night weather-storm weather-severe-alert org.xfce.panel.weather \
+         xfsm-shutdown xfsm-suspend xfce-wm-close org.xfce.settings.display org.xfce.panel.cpugraph \
+         display-brightness microphone-sensitivity-muted ac-adapter notification-disabled mail-unread; do
+    assert_file "$D/$n.svg" "icon $n exists"
+done
+
+echo "-- charging bolt is solid and cuts a gap into the battery"
+assert_contains "$D/battery-good-charging.svg" '<mask id="gap">' "bolt has a knock-out mask"
+assert_contains "$D/battery-good-charging.svg" 'fill="#ffffff" stroke="#ffffff" stroke-width=".6"' "bolt is filled with the ink"
+assert_contains "$D/battery-level-60-charging-symbolic.svg" '<mask id="gap">' "symbolic charging icon too"
+
+echo "-- weather panel theme"
+assert_file "$OUT/weather/theme.info" "theme.info is written"
+for s in 22 48 128; do assert_file "$OUT/weather/$s/lightrainthundersun-night.png" "weather PNG at $s px"; done

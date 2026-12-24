@@ -38,20 +38,25 @@ build_variant() {
     python3 -I - "$DIR" "$INK" <<'PY'
 import os, sys
 out, INK = sys.argv[1], sys.argv[2]
-BOLT = "11.6,6.6 7,12.7 10.3,12.7 9.4,17.4 14.2,11.1 10.9,11.1"
+BOLT = "12.8,4.6 7.2,12.6 11,12.6 10.2,19.4 16.2,10.8 12.2,10.8"
 
 def svg(percent, charging, symbolic=False, missing=False):
     ink = INK
-    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">',
-             '<rect x="1.5" y="6.5" width="18" height="11" rx="2.5" fill="none" stroke="%s" stroke-width="1.5"/>' % ink,
-             '<rect x="20.5" y="10" width="2" height="4" rx="1" fill="%s"/>' % ink]
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">']
+    if charging and not missing:
+        parts.append('<mask id="gap"><rect width="24" height="24" fill="#fff"/>'
+                     '<polygon points="%s" fill="#000" stroke="#000" stroke-width="2.6" stroke-linejoin="round"/></mask>' % BOLT)
+        parts.append('<g mask="url(#gap)">')
+    parts += ['<rect x="1.5" y="6.5" width="18" height="11" rx="2.5" fill="none" stroke="%s" stroke-width="1.5"/>' % ink,
+              '<rect x="20.5" y="10" width="2" height="4" rx="1" fill="%s"/>' % ink]
     if missing:
         parts.append('<path d="M7 9.5l7 5M14 9.5l-7 5" stroke="%s" stroke-width="1.4" stroke-linecap="round"/>' % ink)
     elif percent > 0:
         w = max(1.2, 14.0 * percent / 100.0)
         parts.append('<rect x="3.5" y="8.5" width="%.2f" height="7" rx="1" fill="%s"/>' % (w, ink))
     if charging and not missing:
-        parts.append('<polygon points="%s" fill="none" stroke="%s" stroke-width="1.2" stroke-linejoin="round"/>' % (BOLT, ink))
+        parts.append('</g>')
+        parts.append('<polygon points="%s" fill="%s" stroke="%s" stroke-width=".6" stroke-linejoin="round"/>' % (BOLT, ink, ink))
     parts.append('</svg>')
     return "\n".join(parts) + "\n"
 
@@ -76,7 +81,12 @@ write("symbolic", "battery-level-100-charged-symbolic", svg(100, True, True))
 write("symbolic", "battery-missing-symbolic", svg(0, False, True, missing=True))
 PY
 
-    python3 -I "$MAKE" "$DIR" --ink "$INK" >/dev/null
+    python3 -I "$MAKE" "$DIR" --ink "$INK" --weather >/dev/null
+    # the weather panel plugin has its own icon-theme folder (PNGs with a transparent background)
+    if [ -d "$DIR/weather" ]; then
+        W="${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/weather/icons/$NAME"
+        mkdir -p "$(dirname "$W")"; rm -rf "$W"; mv "$DIR/weather" "$W"
+    fi
 
     cat > "$DIR/index.theme" <<EOF
 [Icon Theme]

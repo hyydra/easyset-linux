@@ -155,6 +155,20 @@ apply() {   # $1 = light|dark
         icons=""
     fi
     [ -n "$icons" ] && xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "$icons"
+    # the weather panel plugin takes its icons from its own folder: pick the matching variant
+    wdir="${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/weather/icons/$icons"
+    if [ -d "$wdir" ] && command -v xfconf-query >/dev/null 2>&1; then
+        for p in $(xfconf-query -c xfce4-panel -l 2>/dev/null | grep -E '^/plugins/plugin-[0-9]+$'); do
+            [ "$(xfconf-query -c xfce4-panel -p "$p" 2>/dev/null)" = weather ] &&
+                xfconf-query -c xfce4-panel -p "$p/theme-dir" -n -t string -s "$wdir" 2>/dev/null || true
+        done
+    fi
+    # the Wi-Fi tray icons are PNG copies of the theme's own icons: redo them for the new variant
+    nm_script="${XDG_DATA_HOME:-$HOME/.local/share}/easylinux/theme/nm-signal-icons.sh"
+    case "$icons" in
+        easylinux|easylinux-white)
+            [ -x "$nm_script" ] && EASYLINUX_SIGNAL_THEME="$icons" "$nm_script" >/dev/null 2>&1 || true ;;
+    esac
 
     # unified accent: Yaru variant for GTK2/3+xfwm, gsettings for GTK4/libadwaita,
     # and GTK settings.ini + gtk.css for apps that read those directly.
