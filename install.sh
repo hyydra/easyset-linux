@@ -241,6 +241,10 @@ else
                 as_root bash "$ROOT_DIR/hardware/thinkpad-x280/set-charge-limit.sh" "$@"
             fi
             ;;
+        --auto-updates)   # opt-in: unattended-upgrades incl. third-party repos, and a daily Flatpak update
+            as_root bash "$ROOT_DIR/desktop/auto-updates/setup-system.sh"
+            bash "$ROOT_DIR/desktop/auto-updates/install.sh"
+            ;;
         --scroll)
             shift
             EASYLINUX_PROG="$PROG" bash "$ROOT_DIR/hardware/thinkpad-x280/set-scroll-direction.sh" "$@"
@@ -272,7 +276,7 @@ else
             as_root bash "$ROOT_DIR/safety/easylinux-rollback.sh" "$@"
             ;;
         *)
-            echo "Usage: ${PROG##*/} [--dry-run] [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --charge-limit status|50-100|off | --tbt-update | --me-check | --me-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
+            echo "Usage: ${PROG##*/} [--dry-run] [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --charge-limit status|50-100|off | --auto-updates | --tbt-update | --me-check | --me-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
             exit 1
             ;;
     esac

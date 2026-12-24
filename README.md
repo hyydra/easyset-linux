@@ -138,6 +138,10 @@ The tests run fully sandboxed (temp dirs, stubbed `sudo`, fake `grub-mkconfig`);
 
 `easyset --charge-limit 80` stops charging at 80% (and starts again below 75%) to wear the battery less; `easyset --charge-limit status` shows the thresholds, `easyset --charge-limit off` removes the limit. The limit is applied again at every boot. It is opt-in and not part of `--system`. The idea comes from the charge limit setting of KDE Plasma and GNOME, see [CREDITS.md](CREDITS.md).
 
+## Automatic updates
+
+`easyset --auto-updates` (opt-in, not part of `--system`) installs `unattended-upgrades` and lets it update the Ubuntu archive **and every third-party apt repository that is configured at that moment** (Chrome, Tailscale, vendor repositories such as Claude Desktop's), without ever rebooting by itself, and adds a daily timer that updates the user's Flatpak apps. Snaps already refresh themselves. Auto-updating a third-party repository is a trust decision, so re-run it after you add a new repository and remove `/etc/apt/apt.conf.d/51easylinux-auto-updates` to stop (`desktop/auto-updates/install.sh --undo` removes the Flatpak timer).
+
 ## Free icon set
 
 The outline icons are also available on their own as **easyset linux** (CC0, public domain): `make icons` builds `dist/easyset-icons-<version>.tar.gz`, which every release ships. See [iconset/README.md](iconset/README.md).
