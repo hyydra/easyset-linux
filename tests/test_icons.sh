@@ -16,6 +16,9 @@ for n in weather-clear weather-few-clouds-night weather-storm weather-severe-ale
     assert_file "$D/$n.svg" "icon $n exists"
 done
 
+echo "-- folders carry the thin 45-degree hatch"
+for n in folder folder-download folder-recent; do assert_contains "$D/$n.svg" '<clipPath id="fh">' "$n is hatched"; done
+
 echo "-- charging bolt is solid and cuts a gap into the battery"
 assert_contains "$D/battery-good-charging.svg" '<mask id="gap">' "bolt has a knock-out mask"
 assert_contains "$D/battery-good-charging.svg" 'fill="#ffffff" stroke="#ffffff" stroke-width=".6"' "bolt is filled with the ink"

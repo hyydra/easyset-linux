@@ -26,6 +26,12 @@ def svg(body, ink=INK):
 
 FOLDER = '<path d="M3 7a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
 DOC = '<path d="M7 3.5h6.5L18 8v11.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M13.5 3.5V8H18"/>'
+FOLDER_D = "M3 7a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+# thin 45-degree hatch inside the folder body, clipped to the folder outline
+FOLDER_HATCH = ('<defs><clipPath id="fh"><path d="%s"/></clipPath></defs>'
+                '<g clip-path="url(#fh)" stroke-width=".55" stroke-opacity=".6" stroke-linecap="butt">%s</g>'
+                % (FOLDER_D, "".join('<path d="M%.1f 20.5L%.1f 3.5"/>' % (x, x + 17) for x in [i * 2.4 - 14 for i in range(16)])))
+FOLDER_FILLED = FOLDER + FOLDER_HATCH
 GRID = ('<rect x="4.5" y="4.5" width="6" height="6" rx="1.5"/><rect x="13.5" y="4.5" width="6" height="6" rx="1.5"/>'
         '<rect x="4.5" y="13.5" width="6" height="6" rx="1.5"/><rect x="13.5" y="13.5" width="6" height="6" rx="1.5"/>')
 SPEAKER = '<path d="M4 9.5h3.5l4.5-4v13l-4.5-4H4z"/>'
@@ -57,7 +63,7 @@ def volume(level):
 
 
 def folder_with(inner):
-    return FOLDER + inner
+    return FOLDER_FILLED + inner
 
 
 def update_waiting():
@@ -70,7 +76,7 @@ def _glyphs(ink):
     d = {
     "terminal": ('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 10l3 2.5-3 2.5M12.5 15h4"/>',
                  "utilities-terminal org.xfce.terminal xfce4-terminal org.gnome.Ptyxis org.gnome.Terminal gnome-terminal xterm utilities-terminal-symbolic kitty"),
-    "files": (FOLDER, "system-file-manager org.xfce.thunar Thunar thunar folder inode-directory folder-open folder-visiting folder-new folder-drag-accept org.gnome.Nautilus"),
+    "files": (FOLDER_FILLED, "system-file-manager org.xfce.thunar Thunar thunar folder inode-directory folder-open folder-visiting folder-new folder-drag-accept org.gnome.Nautilus"),
     "home": ('<path d="M4 11.2l8-6.7 8 6.7M6.2 9.8v9.7h11.6V9.8M10 19.5v-5h4v5"/>', "user-home folder-home"),
     "trash": ('<path d="M5 7h14M9.5 7V5h5v2M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5"/>', "user-trash edittrash"),
     "trash-full": ('<path d="M5 7h14M9.5 7V5h5v2M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5M8.5 4l2-1.6M15.5 4l-2-1.6"/>', "user-trash-full"),
@@ -235,8 +241,14 @@ def _extra(ink, base):
                   "web-browser internet-web-browser org.xfce.webbrowser firefox chromium google-chrome brave opera midori epiphany galeon konqueror qupzilla surf links w3m jumanji vimprobable2 mozilla icecat iceweasel encompass networking_www_section")
     d["terminal2"] = (base["terminal"][0], "org.xfce.terminalemulator terminal-tango Alacritty aterm Eterm nxterm rxvt terminator xfce4-terminal-settings org.xfce.terminal-settings")
     d["files2"] = (FOLDER, "org.xfce.filemanager pcmanfm qtfm xfe")
-    d["folder-copy"] = (FOLDER + '<path d="M10 11.5h6M13 8.5v6" />', "stock_folder-copy")
-    d["folder-move"] = (FOLDER + '<path d="M9 13h6M13 10.8l2.2 2.2-2.2 2.2"/>', "stock_folder-move")
+    d["folder-copy"] = (FOLDER_FILLED + '<path d="M10 11.5h6M13 8.5v6" />', "stock_folder-copy folder-copy")
+    d["folder-move"] = (FOLDER_FILLED + '<path d="M9 13h6M13 10.8l2.2 2.2-2.2 2.2"/>', "stock_folder-move folder-move")
+    d["folder-remote"] = (FOLDER_FILLED + '<path d="M9 14.2h6M13.2 12.3l1.9 1.9-1.9 1.9"/>', "folder-remote folder-network")
+    d["folder-share"] = (FOLDER_FILLED + '<circle cx="9.6" cy="13.5" r="1"/><circle cx="14.4" cy="11.9" r="1"/><circle cx="14.4" cy="15.2" r="1"/><path d="M10.5 13.1l3-1M10.5 13.9l3 1"/>', "folder-publicshare")
+    d["folder-templates"] = (FOLDER_FILLED + '<rect x="9" y="11" width="6" height="5.2" rx=".8" stroke-dasharray="1.6 1.6"/>', "folder-templates")
+    d["folder-search"] = (FOLDER_FILLED + '<circle cx="11.4" cy="13" r="2"/><path d="M12.9 14.5l2 2"/>', "folder-saved-search")
+    d["folder-recent"] = (FOLDER_FILLED + '<circle cx="12" cy="13.6" r="2.7"/><path d="M12 12.2v1.5l1.1.7"/>', "folder-recent")
+    d["server"] = ('<rect x="4" y="4.5" width="16" height="6" rx="1.5"/><rect x="4" y="13.5" width="16" height="6" rx="1.5"/><path d="M7.5 7.5h.01M7.5 16.5h.01"/>', "network-server")
     d["phone"] = ('<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>', "phone pda")
     d["tablet"] = ('<rect x="4" y="4.5" width="16" height="15" rx="2.5"/><path d="M11 16.8h2"/>', "tablet")
     d["player"] = ('<circle cx="12" cy="12" r="8.5"/><path d="M10 8.8l5.2 3.2-5.2 3.2z"/>', "multimedia-player")
