@@ -19,7 +19,23 @@ if ! python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository 
 fi
 
 mkdir -p "$(dirname "$BIN")" "$APP_DIR" "$(dirname "$CONF")"
-install -m 755 "$SCRIPT_DIR/easylinux-start-menu.py" "$BIN"
+install -m 755 "$SCRIPT_DIR/easylinux-start-menu.py" "$BIN.py"
+# $BIN is a tiny shell wrapper: when the resident menu runs it only sends SIGUSR1 (a few ms,
+# no Python/GTK start-up); otherwise it starts the menu.
+cat > "$BIN" <<'WRAP'
+#!/bin/sh
+# easyset Start menu launcher: toggle the resident menu, or start it.
+pidf="${XDG_RUNTIME_DIR:-/tmp}/easylinux-start-menu.pid"
+if [ -r "$pidf" ]; then
+  pid=$(cat "$pidf" 2>/dev/null)
+  if [ -n "$pid" ] && grep -aq easylinux-start-menu "/proc/$pid/cmdline" 2>/dev/null; then
+    [ "$1" = "--daemon" ] && exit 0
+    kill -USR1 "$pid" 2>/dev/null && exit 0
+  fi
+fi
+exec python3 "$(dirname "$0")/easylinux-start-menu.py" "$@"
+WRAP
+chmod 755 "$BIN"
 
 # icon name resolved by the icon theme on the target system
 ICON="easylinux-start"
@@ -35,6 +51,31 @@ Terminal=false
 Categories=Utility;
 NoDisplay=true
 EOF
+
+# Keep the menu resident: started at login, a click only shows/hides the window
+# (a cold start costs ~1 s of Python + GTK start-up, much more on a busy machine).
+AUTOSTART_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
+mkdir -p "$AUTOSTART_DIR"
+cat > "$AUTOSTART_DIR/easylinux-start-menu.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Start menu (resident)
+Comment=Keeps the easyset Start menu loaded so it opens instantly
+Exec=$BIN --daemon
+Terminal=false
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+EOF
+# replace a running (older, non-resident) instance and start the resident one now
+if [ -z "${ES_TEST:-}" ] && [ -n "${DISPLAY:-}" ]; then
+  OLD_PID=$(cat "${XDG_RUNTIME_DIR:-/tmp}/easylinux-start-menu.pid" 2>/dev/null || true)
+  if [ -n "$OLD_PID" ] && grep -aq easylinux-start-menu "/proc/$OLD_PID/cmdline" 2>/dev/null; then
+    kill "$OLD_PID" 2>/dev/null || true
+    sleep 0.5
+  fi
+  nohup "$BIN" --daemon >/dev/null 2>&1 &
+  disown 2>/dev/null || true
+fi
 
 # default config (pinned apps) if missing
 if [ ! -f "$CONF" ]; then
