@@ -28,6 +28,10 @@ DOC = '<path d="M7 3.5h6.5L18 8v11.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1
 GRID = ('<rect x="4.5" y="4.5" width="6" height="6" rx="1.5"/><rect x="13.5" y="4.5" width="6" height="6" rx="1.5"/>'
         '<rect x="4.5" y="13.5" width="6" height="6" rx="1.5"/><rect x="13.5" y="13.5" width="6" height="6" rx="1.5"/>')
 SPEAKER = '<path d="M4 9.5h3.5l4.5-4v13l-4.5-4H4z"/>'
+SHIELD = '<path d="M12 3.2l6.8 2.4v5.2c0 4.4-2.9 7.3-6.8 8.8-3.9-1.5-6.8-4.4-6.8-8.8V5.6z"/>'
+REPORT = ('<rect x="5" y="4.5" width="14" height="16.5" rx="2"/>'
+          '<rect x="9.5" y="3" width="5" height="3" rx="1"/>'
+          '<path d="M8.5 10.5h7M8.5 13.5h7M8.5 16.5h4"/>')
 
 
 def wifi(level, ink=INK):
@@ -53,6 +57,12 @@ def volume(level):
 
 def folder_with(inner):
     return FOLDER + inner
+
+
+def update_waiting():
+    """An arrow coming down into a tray: a downloaded update waiting to be installed."""
+    return ('<path d="M4.5 15.5v3A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-3"/>'
+            '<path d="M12 3.5v8.5M8.5 8.8l3.5 3.5 3.5-3.5"/>')
 
 
 def _glyphs(ink):
@@ -88,22 +98,30 @@ def _glyphs(ink):
     "play": ('<circle cx="12" cy="12" r="8.5"/><path d="M10 8.6L15.8 12 10 15.4z"/>',
              "applications-multimedia multimedia-audio-player multimedia-video-player media-playback-start video-x-generic audio-x-generic"),
     "chip": ('<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3.5v3.5M14 3.5v3.5M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/>',
-             "applications-utilities system utilities-archive"),
+             "applications-utilities system utilities-archive mintupdate-type-kernel"),
     "toolbox": ('<rect x="3.5" y="8" width="17" height="11" rx="2"/><path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2M3.5 13h17"/>',
                 "applications-accessories applications-other"),
-    "grid": (GRID, "applications-all xfce4-whiskermenu org.xfce.panel.applicationsmenu easylinux-start"),
+    "grid": (GRID, "applications-all xfce4-whiskermenu org.xfce.panel.applicationsmenu easylinux-start mintupdate-type-flatpak"),
     "bluetooth": ('<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>', "bluetooth blueman blueman-tray bluetooth-active bluetooth-disabled blueman-active"),
     "wired": ('<rect x="5" y="4.5" width="14" height="9" rx="2"/><path d="M9 8h.01M12 8h.01M15 8h.01M12 13.5v3.5M6 17h12M8 17v3M16 17v3"/>', "network-wired nm-device-wired network-idle network-wired-symbolic"),
     "bell": ('<path d="M6.5 16.5v-5a5.5 5.5 0 0 1 11 0v5l1.5 1.5H5zM10 20.5a2 2 0 0 0 4 0"/>', "notification-new notification-message-email preferences-system-notifications"),
     "update": ('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5"/>',
                "software-update-available software-update-urgent system-software-update update-notifier livepatch system-software-install"),
+    "notify-update": (update_waiting(), "easylinux-update"),
+    "shield-update": (SHIELD + '<path d="M12 8.2v5M9.8 11l2.2 2.2 2.2-2.2"/>',
+                      "mintupdate mintupdate-updates-available mintupdate-installing"),
+    "shield-up": (SHIELD + '<path d="M12 13.2v-5M9.8 10.4l2.2-2.2 2.2 2.2"/>', "mintupdate-release-upgrade"),
+    "shield-check": (SHIELD + '<path d="M9.2 11.4l2.1 2.1 3.7-4"/>', "mintupdate-up-to-date mintupdate-type-security"),
+    "shield-clock": (SHIELD + '<path d="M12 8.7v3.1l2.2 1.3"/>', "mintupdate-checking"),
+    "shield-warning": (SHIELD + '<path d="M12 8.4v3.4M12 14.6h.01"/>', "mintupdate-error"),
+    "report": (REPORT, "mintreport"),
     "note": ('<path d="M5 4.5h14v10l-5 5H5z"/><path d="M14 19.5v-5h5M8.5 9h7M8.5 12.5h4"/>', "xfce4-notes-plugin org.xfce.notes xfce4-notes accessories-notes org.xfce.notes.tray org.xfce.notes.menu org.xfce.notes.menu-active org.xfce.notes.logo org.xfce.panel.notes"),
     "clock": ('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', "preferences-system-time appointment-soon org.xfce.panel.clock x-office-calendar"),
     "lock": ('<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>', "system-lock-screen changes-prevent"),
     "logout": ('<path d="M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4M14.5 8l4 4-4 4M18.5 12H9.5"/>', "system-log-out"),
     "power": ('<path d="M12 4v8M7 7.2a7.5 7.5 0 1 0 10 0"/>', "system-shutdown system-reboot system-suspend"),
     "desktop": ('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>', "user-desktop video-display org.xfce.panel.showdesktop show-desktop"),
-    "download": (folder_with('<path d="M12 10.5v5M9.8 13.6l2.2 2.2 2.2-2.2"/>'), "folder-download"),
+    "download": (folder_with('<path d="M12 10.5v5M9.8 13.6l2.2 2.2 2.2-2.2"/>'), "folder-download mintupdate-type-backport"),
     "documents": (folder_with('<path d="M8.5 12.5h7M8.5 15h5"/>'), "folder-documents"),
     "pictures": (folder_with('<circle cx="9.5" cy="12.5" r="1"/><path d="M7 16.2l3-2.5 2 1.6 2.5-2 2.5 2.4"/>'), "folder-pictures"),
     "music": (folder_with('<path d="M10.5 16.2V11l5-1v5.2"/><circle cx="9.3" cy="16.2" r="1.2"/><circle cx="14.3" cy="15.2" r="1.2"/>'), "folder-music"),
@@ -113,13 +131,13 @@ def _glyphs(ink):
     "keyboard": ('<rect x="3" y="6.5" width="18" height="11" rx="2"/><path d="M6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M18 10h.01M7 14h10"/>', "input-keyboard preferences-desktop-keyboard-shortcuts"),
     "mouse": ('<rect x="7" y="3.5" width="10" height="17" rx="5"/><path d="M12 3.5v6"/>', "input-mouse"),
     "info": ('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/>', "dialog-information help-about"),
-    "warning": ('<path d="M12 4.5l8.5 15h-17z"/><path d="M12 10v4.5M12 17h.01"/>', "dialog-warning"),
+    "warning": ('<path d="M12 4.5l8.5 15h-17z"/><path d="M12 10v4.5M12 17h.01"/>', "dialog-warning mintupdate-type-unstable"),
     "error": ('<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>', "dialog-error"),
-    "question": ('<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.4-1.1.8-1.1 1.6M12 16.6h.01"/>', "dialog-question help-browser help-contents"),
+    "question": ('<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.4-1.1.8-1.1 1.6M12 16.6h.01"/>', "dialog-question help-browser help-contents mintupdate-type-3rd-party"),
     "check": ('<circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.4"/>', "dialog-ok emblem-default"),
     "user": ('<circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>', "system-users user-available avatar-default"),
     "chat": ('<path d="M4 6.5A2 2 0 0 1 6 4.5h12a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-6l-4.5 3.5V17H6a2 2 0 0 1-2-2z"/>', "internet-chat internet-group-chat"),
-    "archive": ('<rect x="3.5" y="5" width="17" height="4" rx="1"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>', "package-x-generic application-x-archive application-x-compressed-tar"),
+    "archive": ('<rect x="3.5" y="5" width="17" height="4" rx="1"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>', "package-x-generic application-x-archive application-x-compressed-tar mintupdate-type-package"),
     "pdf": (DOC + '<path d="M8.5 15.5c1.5 0 3-1.5 3.5-3.5.4 2 2 3.5 3.5 3.5"/>', "application-pdf"),
     "font": ('<path d="M6 19l6-14 6 14M8.3 14h7.4"/>', "font-x-generic preferences-desktop-font"),
     "exe": ('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17M6.5 7h.01M9 7h.01"/>', "application-x-executable unknown"),

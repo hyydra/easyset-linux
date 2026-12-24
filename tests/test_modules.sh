@@ -67,6 +67,7 @@ assert_file "$W_BIN/windows_update_core.py" "update logic installed"
 assert_file "$W_BIN/windows-update-listener.py" "listener binary installed"
 assert_file "$W_BIN/windows-update-agent.sh" "agent binary installed"
 assert_file "$W_DESK/windows-update.desktop" "desktop entry installed"
+assert_contains "$W_DESK/windows-update.desktop" "Icon=easylinux-update" "desktop entry uses our own update icon"
 assert_file "$W_SYS/windows-update-agent.service" "systemd user service installed"
 EASYLINUX_TEST=1 EASYLINUX_BIN_DIR="$W_BIN" EASYLINUX_DESKTOP_DIR="$W_DESK" EASYLINUX_SYSTEMD_USER_DIR="$W_SYS" bash desktop/windows-update/uninstall.sh >/dev/null 2>&1
 assert_no_file "$W_BIN/windows-update-gui.py" "uninstall removes gui"
@@ -421,7 +422,8 @@ echo "-- minimalist, colourless icon set"
 MI=desktop/theme/minimal-icons.sh
 XDG_DATA_HOME="$SB/mi" bash "$MI" > "$SB/out" 2>&1
 D="$SB/mi/icons/easylinux"
-for n in scalable/battery-full-charging scalable/battery-low scalable/xfce4-battery-ok-charging status/symbolic/battery-level-50-symbolic scalable/user-home scalable/user-trash scalable/drive-harddisk scalable/drive-removable-media; do assert_file "$D/$n.svg" "icon $n"; done
+for n in scalable/battery-full-charging scalable/battery-low scalable/xfce4-battery-ok-charging status/symbolic/battery-level-50-symbolic scalable/user-home scalable/user-trash scalable/drive-harddisk scalable/drive-removable-media scalable/easylinux-update; do assert_file "$D/$n.svg" "icon $n"; done
+for n in mintreport mintupdate mintupdate-updates-available mintupdate-up-to-date mintupdate-checking mintupdate-installing mintupdate-error mintupdate-type-kernel; do assert_file "$D/scalable/$n-symbolic.svg" "symbolic $n"; done
 assert_contains "$D/index.theme" "Inherits=elementary,hicolor" "overlay inherits the main icon theme (only adds icons)"
 python3 -I -c "
 import glob, sys, xml.etree.ElementTree as ET

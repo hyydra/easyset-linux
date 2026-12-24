@@ -2,7 +2,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 sandbox
 LIB="$TEST_ROOT/safety/lib.sh"; RB="$TEST_ROOT/safety/easylinux-rollback.sh"
-snap() { bash -c "source $LIB; es_begin $1; shift; for f in \"\$@\"; do es_backup \"\$f\"; done; es_arm" -- "$@" >/dev/null 2>&1; }
+snap() { bash -c "source \"\$1\"; shift; es_begin \"\$1\"; shift; for f in \"\$@\"; do es_backup \"\$f\"; done; es_arm" -- "$LIB" "$@" >/dev/null 2>&1; }
 
 echo "-- snapshot + manual rollback"
 echo original > "$SB/etc/a.conf"
@@ -21,7 +21,7 @@ assert_file "$S1/ROLLED_BACK" "snapshot marked as rolled back"
 
 echo "-- notes are printed"
 rm -rf "$SB/bk" "$SB/st"
-bash -c "source $LIB; es_begin n1; es_backup $SB/etc/a.conf; es_note 'remove package foo'; es_arm" >/dev/null 2>&1
+bash -c "source \"\$1\"; es_begin n1; es_backup \"\$2\"; es_note 'remove package foo'; es_arm" -- "$LIB" "$SB/etc/a.conf" >/dev/null 2>&1
 bash "$RB" > "$SB/out" 2>&1
 assert_contains "$SB/out" "remove package foo" "snapshot note shown on rollback"
 
@@ -39,7 +39,7 @@ assert_eq "$(bash "$RB" --list | wc -l | tr -d ' ')" 2 "two snapshot dirs listed
 echo "-- pruning keeps pending snapshots"
 rm -rf "$SB/bk" "$SB/st"; mkdir -p "$SB/bk/20200101-old" "$SB/bk/20200102-old" "$SB/bk/20200103-old" "$SB/st"
 echo "$SB/bk/20200101-old" > "$SB/st/pending"
-ES_KEEP=2 bash -c "source $LIB; es_begin p" >/dev/null 2>&1
+ES_KEEP=2 bash -c "source \"\$1\"; es_begin p" -- "$LIB" >/dev/null 2>&1
 assert_file "$SB/bk/20200101-old" "pending snapshot survives pruning"
 assert_no_file "$SB/bk/20200102-old" "old unpinned snapshot pruned"
 
