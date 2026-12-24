@@ -129,4 +129,9 @@ EOF
 build_variant "$DIR_DARK" "#2e3436" "easylinux" "Minimalist dark icons on top of $PARENT (for light mode)"
 build_variant "$DIR_LIGHT" "#ffffff" "easylinux-white" "Minimalist white icons on top of $PARENT (for dark mode)"
 
+# window frame with the same line buttons (xfwm4); needs the Yaru frames from yaru-theme
+if [ -f "$SELF_DIR/make-xfwm4-theme.py" ]; then
+    python3 -I "$SELF_DIR/make-xfwm4-theme.py" "$HOME/.themes" 2>/dev/null || echo "[skip] window frame theme not built"
+fi
+
 echo "[✓] $(find "$DIR_DARK" -name '*.svg' | wc -l) dark + $(find "$DIR_LIGHT" -name '*.svg' | wc -l) white icons (themes: easylinux / easylinux-white), inherits $PARENT"

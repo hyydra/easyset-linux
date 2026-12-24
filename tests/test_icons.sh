@@ -24,3 +24,20 @@ assert_contains "$D/battery-level-60-charging-symbolic.svg" '<mask id="gap">' "s
 echo "-- weather panel theme"
 assert_file "$OUT/weather/theme.info" "theme.info is written"
 for s in 22 48 128; do assert_file "$OUT/weather/$s/lightrainthundersun-night.png" "weather PNG at $s px"; done
+
+echo "-- window frame theme (xfwm4)"
+if [ -d /usr/share/themes/Yaru-dark/xfwm4 ]; then
+    python3 -I desktop/theme/make-xfwm4-theme.py "$SB/themes" > "$SB/out" 2>&1 || { cat "$SB/out"; exit 1; }
+    for b in close hide maximize maximize-toggled shade; do
+        for st in active inactive prelight pressed; do
+            [ -f "$SB/themes/easylinux-dark/xfwm4/$b-$st.png" ] || bad "missing $b-$st"
+        done
+    done
+    assert_file "$SB/themes/easylinux-dark/xfwm4/themerc" "frame keeps the Yaru themerc"
+    assert_file "$SB/themes/easylinux-dark/xfwm4/top-left-active.png" "frame keeps the Yaru borders"
+    assert_file "$SB/themes/easylinux/xfwm4/close-prelight.png" "light variant built too"
+    assert_contains "desktop/theme/easylinux-theme" 'button_layout -n -t string -s "|HMC"' "theme switch sets one button layout"
+else
+    echo "  skip  Yaru frames not installed"
+fi
+finish

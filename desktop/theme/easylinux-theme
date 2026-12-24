@@ -87,6 +87,7 @@ write_settings_ini() {   # $1 = file $2 = gtk-theme $3 = icon-theme $4 = prefer-
         echo "gtk-theme-name=$gtk"
         [ -n "$icons" ] && echo "gtk-icon-theme-name=$icons"
         echo "gtk-application-prefer-dark-theme=$dark"
+        echo "gtk-decoration-layout=:minimize,maximize,close"
         # keep font if xfconf has it
         font="$(xfconf-query -c xsettings -p /Gtk/FontName 2>/dev/null || true)"
         [ -n "$font" ] && echo "gtk-font-name=$font"
@@ -134,7 +135,15 @@ apply() {   # $1 = light|dark
     [ -d "$THEMES/$frame/xfwm4" ] || { [ -d "$THEMES/$theme_name/xfwm4" ] && frame="$theme_name" || frame="Yaru$suffix"; }
     [ -d "$THEMES/$frame/xfwm4" ] || frame="Yaru"
     xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "$theme_name"
+    # the easylinux frame (Yaru frame, line-glyph buttons from make-xfwm4-theme.py) when it is built
+    res=""; [ "$dpi" -ge 192 ] && res="-xhdpi"; { [ "$dpi" -ge 144 ] && [ "$dpi" -lt 192 ]; } && res="-hdpi"
+    ours="easylinux$suffix$res"
+    [ -d "${XDG_DATA_HOME:-$HOME/.local/share}/themes/$ours/xfwm4" ] && frame="$ours"
+    [ -d "$HOME/.themes/$ours/xfwm4" ] && frame="$ours"
     xfconf-query -c xfwm4 -p /general/theme -n -t string -s "$frame"
+    # one button layout everywhere: minimize, maximize, close on the right (xfwm4 and GTK headerbars)
+    xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "|HMC"
+    xfconf-query -c xsettings -p /Gtk/DecorationLayout -n -t string -s ":minimize,maximize,close"
     # elementary (official Ubuntu package elementary-icon-theme) when installed, else Yaru.
     # elementary has one variant; its symbolic panel icons follow the light/dark GTK theme.
     if [ -d "$ICONS/elementary/apps" ] || [ -f "$ICONS/elementary/index.theme" ]; then
