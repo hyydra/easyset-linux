@@ -896,6 +896,128 @@ def file_icon_pixbuf(path, mime, size, fg_hex=None):
     return icon_pixbuf('folder' if is_dir else 'text-x-generic', size, fg_hex)
 
 
+# ---- Pin to taskbar: the taskbar is the XFCE panel, an app is pinned as a "launcher" panel plugin ----
+
+def _xfconf(*args):
+    r = subprocess.run(['xfconf-query', '-c', 'xfce4-panel', *args], capture_output=True, text=True, timeout=5)
+    return r.returncode, r.stdout
+
+
+def parse_xfconf_ints(text):
+    """Values of an xfconf int array as printed by xfconf-query (one number per line)."""
+    return [int(x) for x in re.findall(r'^(\d+)$', text, re.M)]
+
+
+def parse_xfconf_strings(text):
+    """Values of an xfconf string array: every line after the 'Value is an array' header."""
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if lines and lines[0].startswith('Value is an array'):
+        return lines[1:]
+    return lines[:1]
+
+
+def insert_before(ids, new_id, anchor):
+    """ids with new_id put just before anchor (at the start when anchor is missing)."""
+    out = [i for i in ids if i != new_id]
+    pos = out.index(anchor) if anchor in out else 0
+    return out[:pos] + [new_id] + out[pos:]
+
+
+def _taskbar_panel():
+    """(panel path, plugin ids, tasklist plugin id) of the panel that holds the window list."""
+    rc, out = _xfconf('-l')
+    panels = sorted(set(re.findall(r'^(/panels/panel-\d+)/plugin-ids$', out, re.M)))
+    for panel in panels:
+        ids = parse_xfconf_ints(_xfconf('-p', panel + '/plugin-ids')[1])
+        for i in ids:
+            if _xfconf('-p', '/plugins/plugin-%d' % i)[1].strip() == 'tasklist':
+                return panel, ids, i
+    if panels:
+        return panels[0], parse_xfconf_ints(_xfconf('-p', panels[0] + '/plugin-ids')[1]), None
+    return None, [], None
+
+
+def _launcher_dir(plugin_id):
+    return Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')) / 'xfce4/panel' / ('launcher-%d' % plugin_id)
+
+
+def taskbar_launchers(app_id):
+    """Plugin ids of the panel launchers that hold the desktop file app_id."""
+    found = []
+    _panel, ids, _tl = _taskbar_panel()
+    for i in ids:
+        if _xfconf('-p', '/plugins/plugin-%d' % i)[1].strip() != 'launcher':
+            continue
+        rc, out = _xfconf('-p', '/plugins/plugin-%d/items' % i)
+        if rc == 0 and app_id in parse_xfconf_strings(out):
+            found.append(i)
+    return found
+
+
+def is_pinned_to_taskbar(app_id):
+    try:
+        return bool(taskbar_launchers(app_id))
+    except Exception:
+        return False
+
+
+def _reload_panel():
+    """The panel only reads new launcher plugins on a restart (a few hundred ms, the tray reappears)."""
+    if os.environ.get('ES_NO_RESTART') or os.environ.get('ES_TEST'):
+        return
+    try:
+        subprocess.Popen(['xfce4-panel', '-r'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except Exception:
+        pass
+
+
+def _set_plugin_ids(panel, ids):
+    args = []
+    for i in ids:
+        args += ['-t', 'int', '-s', str(i)]
+    _xfconf('-p', panel + '/plugin-ids', '--force-array', *args)
+
+
+def pin_to_taskbar(app):
+    """Add the app as a launcher button left of the window list. True on success."""
+    panel, ids, tasklist = _taskbar_panel()
+    if not panel or taskbar_launchers(app['id']):
+        return False
+    new_id = max(ids + [0]) + 1
+    d = _launcher_dir(new_id)
+    d.mkdir(parents=True, exist_ok=True)
+    link = d / app['id']
+    if link.exists() or link.is_symlink():
+        link.unlink()
+    os.symlink(app['path'], link)
+    _xfconf('-p', '/plugins/plugin-%d' % new_id, '-n', '-t', 'string', '-s', 'launcher')
+    _xfconf('-p', '/plugins/plugin-%d/items' % new_id, '-n', '-a', '-t', 'string', '-s', app['id'])
+    _set_plugin_ids(panel, insert_before(ids, new_id, tasklist))
+    _reload_panel()
+    return True
+
+
+def unpin_from_taskbar(app_id):
+    """Remove the app's launcher button from the panel. True when one was removed."""
+    panel, ids, _tl = _taskbar_panel()
+    removed = False
+    for i in taskbar_launchers(app_id):
+        _xfconf('-p', '/plugins/plugin-%d/items' % i, '-r')
+        ids = [x for x in ids if x != i]
+        _xfconf('-p', '/plugins/plugin-%d' % i, '-r', '-R')
+        d = _launcher_dir(i)
+        if d.is_dir():
+            for f in d.iterdir():
+                f.unlink()
+            d.rmdir()
+        removed = True
+    if removed:
+        _set_plugin_ids(panel, ids)
+        _reload_panel()
+    return removed
+
+
 def fit_menu_geometry(wa_x, wa_y, wa_w, wa_h, w=700, h=620, margin=8, left=16):
     """Bottom-left position and size of the menu, kept inside the work area (above the panel)."""
     w = max(1, min(w, wa_w - 2 * margin))
@@ -1220,8 +1342,18 @@ if HAS_GTK:
                 pin_mi = Gtk.MenuItem(label='Pin to Start')
                 pin_mi.connect('activate', lambda *_: self._toggle_pin(app['id'], True))
             menu.append(pin_mi)
+            menu.append(self._taskbar_menu_item(app))
             self._popup_context_menu(menu, event)
             return True
+
+        def _taskbar_menu_item(self, app):
+            if is_pinned_to_taskbar(app['id']):
+                mi = Gtk.MenuItem(label='Unpin from taskbar')
+                mi.connect('activate', lambda *_: unpin_from_taskbar(app['id']))
+            else:
+                mi = Gtk.MenuItem(label='Pin to taskbar')
+                mi.connect('activate', lambda *_: pin_to_taskbar(app))
+            return mi
 
         def _on_recent_tile_button(self, _btn, event, item):
             if event.button != 3:
@@ -1243,6 +1375,8 @@ if HAS_GTK:
                     pin_mi = Gtk.MenuItem(label='Pin to Start')
                     pin_mi.connect('activate', lambda *_: self._toggle_pin(item['id'], True))
                 menu.append(pin_mi)
+                if item['id'] in self.apps:
+                    menu.append(self._taskbar_menu_item(self.apps[item['id']]))
             rem_mi = Gtk.MenuItem(label='Remove from list')
             rem_mi.connect('activate', lambda *_: self._remove_recent(item))
             menu.append(rem_mi)

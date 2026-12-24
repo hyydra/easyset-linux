@@ -187,6 +187,14 @@ x, y, w, h = sm.fit_menu_geometry(0, 0, 1920, 1032)
 check((w, h) == (700, 620) and y + h <= 1032, 'menu keeps its normal size on a big screen')
 x, y, w, h = sm.fit_menu_geometry(0, 40, 500, 400)   # small screen, panel on top
 check(y >= 40 and y + h <= 440 and w <= 500 and h <= 400, 'menu shrinks to fit a small work area')
+
+# Pin to taskbar helpers (pure parsing and ordering; the xfconf calls are not run here)
+check(sm.parse_xfconf_ints('Value is an array with 3 items:\n\n1\n20\n2\n') == [1, 20, 2], 'xfconf int array is parsed')
+check(sm.parse_xfconf_strings('Value is an array with 2 items:\n\na.desktop\nb.desktop\n') == ['a.desktop', 'b.desktop'], 'xfconf string array is parsed')
+check(sm.parse_xfconf_strings('only.desktop\n') == ['only.desktop'], 'single xfconf string is parsed')
+check(sm.insert_before([1, 20, 2, 3], 21, 2) == [1, 20, 21, 2, 3], 'new launcher goes before the window list')
+check(sm.insert_before([1, 20, 2], 21, None) == [21, 1, 20, 2], 'new launcher goes first without a window list')
+check(sm.insert_before([1, 21, 2], 21, 2) == [1, 21, 2], 'inserting twice does not duplicate the plugin')
 PY
 
 while IFS='|' read -r status msg; do

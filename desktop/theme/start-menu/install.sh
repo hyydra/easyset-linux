@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the easyset Win11-style Start menu (per user, no root).
-# Adds a panel launcher button (icon) that opens the menu. Uses python3+GTK3 (stock on Ubuntu/XFCE).
+# Adds a panel launcher button (icon) that opens the menu and removes the old Whisker menu button. Uses python3+GTK3 (stock on Ubuntu/XFCE).
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN="$HOME/.local/bin/easylinux-start-menu"
@@ -91,7 +91,7 @@ if [ -z "$have" ]; then
   mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/panel/launcher-$nid"
   ln -sf "$DESK" "${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/panel/launcher-$nid/easylinux-start-menu.desktop"
   xfconf-query -c xfce4-panel -p "/plugins/plugin-$nid/items" -n -a -t string -s easylinux-start-menu.desktop
-  # insert right after whisker (or at start)
+  # insert right after whisker (or at start); the whisker button is removed below
   new=(); inserted=0
   for id in $ids; do
     new+=("$id")
@@ -106,6 +106,15 @@ if [ -z "$have" ]; then
   echo "[ok] Panel launcher added (panel $PANEL, plugin $nid)."
 else
   echo "[skip] Panel launcher already present (plugin $have)."
+fi
+# This Start menu replaces the Whisker menu: take the old button off the panel. Its settings stay in
+# xfconf, so adding "Whisker Menu" again from the panel preferences brings the old menu back.
+if [ -n "$wid" ]; then
+  cur=$(xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" 2>/dev/null | sed -n 's/^[0-9][0-9]*$/&/p' || true)
+  keep=(); for id in $cur; do [ "$id" = "$wid" ] || keep+=("$id"); done
+  args=(); for id in "${keep[@]}"; do args+=(-t int -s "$id"); done
+  xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" --force-array "${args[@]}"
+  echo "[ok] Whisker menu button removed from the panel (plugin $wid)."
 fi
 if [ -z "${ES_TEST:-}" ] && [ -z "${ES_NO_RESTART:-}" ]; then xfce4-panel -r >/dev/null 2>&1 || true; fi
 
