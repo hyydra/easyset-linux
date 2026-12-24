@@ -14,4 +14,4 @@ Copy and paste with plain **Ctrl+C / Ctrl+V** everywhere, never Shift+Ctrl, just
 ./install.sh     # installs kitty if missing (sudo), writes config, sets it as XFCE default terminal (Ctrl+Alt+T)
 ./uninstall.sh   # removes the config, restores the previous default terminal
 ```
-Not covered: other terminal apps opened directly (e.g. xfce4-terminal from the menu) keep Ctrl+Shift+C/V; Ctrl+Alt+T and "Open Terminal Here" open kitty.
+Other terminal apps (xfce4-terminal, Ptyxis, GNOME Terminal, xterm) are hidden from the menus, so kitty is the only terminal you meet; they stay installed, and `uninstall.sh` lists them again. Ctrl+Alt+T and "Open Terminal Here" open kitty.

@@ -16,4 +16,5 @@ if [ -f "$HELPERS.easylinux-bak" ]; then
 elif [ -f "$HELPERS" ]; then
     sed -i '/^TerminalEmulator=kitty$/d' "$HELPERS"
 fi
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/other-terminals.sh" show >/dev/null || true
 echo "[✓] Windows-style clipboard removed; default terminal restored."

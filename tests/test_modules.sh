@@ -9,16 +9,22 @@ export XDG_CONFIG_HOME="$SB/cfg"; mkdir -p "$SB/cfg/xfce4" "$SB/cfg/kitty"
 printf 'font_size 12\n' > "$SB/cfg/kitty/kitty.conf"
 printf 'TerminalEmulator=xfce4-terminal\nWebBrowser=firefox\n' > "$SB/cfg/xfce4/helpers.rc"
 printf '#!/bin/sh\n' > "$SB/bin/kitty"; chmod +x "$SB/bin/kitty"
+mkdir -p "$SB/sysapps"; printf '[Desktop Entry]\nName=Terminal\nExec=xfce4-terminal\nNoDisplay=false\n' > "$SB/sysapps/xfce4-terminal.desktop"
+export EASYLINUX_SYS_APPS="$SB/sysapps" XDG_DATA_HOME="$SB/data"
 PATH="$SB/bin:$PATH" bash desktop/windows-clipboard/install.sh >/dev/null 2>&1
 PATH="$SB/bin:$PATH" bash desktop/windows-clipboard/install.sh >/dev/null 2>&1
+assert_contains "$SB/data/applications/xfce4-terminal.desktop" "NoDisplay=true" "other terminals are hidden from the menu"
+assert_eq "$(grep -c '^NoDisplay=' "$SB/data/applications/xfce4-terminal.desktop")" 1 "single NoDisplay line"
 assert_contains "$SB/cfg/kitty/easylinux.conf" "map ctrl+c copy_and_clear_or_interrupt" "Ctrl+C = copy or interrupt"
 assert_contains "$SB/cfg/kitty/easylinux.conf" "map ctrl+v paste_from_clipboard" "Ctrl+V = paste"
 assert_eq "$(grep -c '^include easylinux.conf$' "$SB/cfg/kitty/kitty.conf")" 1 "include line added once (idempotent)"
 assert_contains "$SB/cfg/xfce4/helpers.rc" "TerminalEmulator=kitty" "default terminal switched to kitty"
 bash desktop/windows-clipboard/uninstall.sh >/dev/null 2>&1
+assert_no_file "$SB/data/applications/xfce4-terminal.desktop" "uninstall lists the other terminals again"
 assert_contains "$SB/cfg/xfce4/helpers.rc" "TerminalEmulator=xfce4-terminal" "uninstall restores the old terminal"
 assert_lacks "$SB/cfg/kitty/kitty.conf" "easylinux" "uninstall removes the include"
 assert_contains "$SB/cfg/kitty/kitty.conf" "font_size 12" "user's own kitty settings kept"
+unset EASYLINUX_SYS_APPS XDG_DATA_HOME
 
 echo "-- windows-clipboard: VS Code-family integrated terminal"
 rm -rf "$SB/cfg"; mkdir -p "$SB/cfg/xfce4" "$SB/cfg/Code - Insiders/User" "$SB/cfg/VSCodium"
