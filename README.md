@@ -234,3 +234,7 @@ You can run individual modules directly via command-line flags:
 # Undo the last system change (snapshot restore)
 ./install.sh --rollback
 ```
+
+## License
+
+easylinux is free software under the [GNU General Public License v3.0](LICENSE). Ideas and small files taken from other projects are listed in [CREDITS.md](CREDITS.md).

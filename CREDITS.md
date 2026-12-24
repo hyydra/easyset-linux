@@ -1,6 +1,6 @@
 # Credits
 
-easylinux is its own code. Where an idea or a small file came from another project, it is listed here.
+easylinux is its own code, licensed under the GPL-3.0 (see [LICENSE](LICENSE)). Where an idea or a small file came from another project, it is listed here.
 
 | What | Where it is used | Source | License |
 | --- | --- | --- | --- |
