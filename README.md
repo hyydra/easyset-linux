@@ -118,6 +118,10 @@ make test        # runs tests/run.sh: rollback, GRUB hardening, boot guard, modu
 ```
 The tests run fully sandboxed (temp dirs, stubbed `sudo`, fake `grub-mkconfig`); they never touch the real `/etc`, GRUB or packages. They also run on every push (GitHub Actions) and gate every release. What they cannot cover: real boots, real GRUB, real hardware, non-Ubuntu distros.
 
+## Preview before you change anything
+
+`easyset --dry-run --system` (also `--user` and `--all`) only lists the module steps it would run and changes nothing. `EASYLINUX_HARDWARE=thinkpad-x280` or `=generic` forces the hardware profile, to see what another machine would get. Both ideas come from [ubuntu-bootstrap](https://github.com/T-Green-hub/ubuntu-bootstrap), see [CREDITS.md](CREDITS.md).
+
 ## Free icon set
 
 The outline icons are also available on their own as **easyset linux** (CC0, public domain): `make icons` builds `dist/easyset-icons-<version>.tar.gz`, which every release ships. See [iconset/README.md](iconset/README.md).

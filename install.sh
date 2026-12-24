@@ -24,18 +24,28 @@ as_root() {
 }
 
 # Run one step; never abort the whole run because one module is not applicable.
+# With --dry-run (EASYLINUX_DRY_RUN=1) the step is only listed: nothing is run, nothing is changed.
 FAILED=0
 step() {
     local name="$1"; shift
     echo ""
     echo "### $name"
+    if [ -n "${EASYLINUX_DRY_RUN:-}" ]; then
+        echo "[dry-run] would run: ${*/#$ROOT_DIR\//}"
+        return 0
+    fi
     if ! "$@"; then
         echo "[!] $name failed"
         FAILED=1
     fi
 }
 
+# EASYLINUX_HARDWARE=thinkpad-x280|generic forces the hardware profile (to preview or test on another machine).
 is_thinkpad_x280() {
+    case "${EASYLINUX_HARDWARE:-}" in
+        thinkpad-x280) return 0 ;;
+        generic) return 1 ;;
+    esac
     grep -qs 'ThinkPad X280' "${EASYLINUX_DMI_FILE:-/sys/class/dmi/id/product_version}"
 }
 
@@ -147,6 +157,14 @@ show_menu() {
     esac
 }
 
+if [ "${1:-}" = --dry-run ]; then
+    shift
+    case "${1:-}" in
+        --user|--system|--all) export EASYLINUX_DRY_RUN=1 ;;
+        *) echo "--dry-run previews the module steps of --user, --system and --all: ${PROG##*/} --dry-run --system"; exit 1 ;;
+    esac
+fi
+
 if [ $# -eq 0 ]; then
     show_menu
 else
@@ -247,7 +265,7 @@ else
             as_root bash "$ROOT_DIR/safety/easylinux-rollback.sh" "$@"
             ;;
         *)
-            echo "Usage: ${PROG##*/} [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --tbt-update | --me-check | --me-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
+            echo "Usage: ${PROG##*/} [--dry-run] [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --tbt-update | --me-check | --me-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
             exit 1
             ;;
     esac
