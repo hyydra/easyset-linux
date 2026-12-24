@@ -101,7 +101,11 @@ ar ../etc/passwd.sh; assert_contains "$SB/out" "Refusing" "path traversal is ref
 ar /bin/true.sh;     assert_contains "$SB/out" "Refusing" "absolute paths are refused"
 ar plain.txt;        assert_contains "$SB/out" "Refusing" "non-script files are refused"
 ar sub/missing.sh;   assert_contains "$SB/out" "Refusing" "unknown scripts are refused"
-env -u ES_TEST bash install.sh --as-root sub/ok.sh > "$SB/out" 2>&1; assert_contains "$SB/out" "pkexec (root) only" "a normal user cannot call --as-root directly"
+if [ "$(id -u)" -eq 0 ]; then
+    echo "  skip a normal user cannot call --as-root directly (the tests run as root here)"
+else
+    env -u ES_TEST bash install.sh --as-root sub/ok.sh > "$SB/out" 2>&1; assert_contains "$SB/out" "pkexec (root) only" "a normal user cannot call --as-root directly"
+fi
 sed 's|@PREFIX@|/usr|' packaging/org.easyset.policy.in > "$SB/policy"
 assert_contains "$SB/policy" 'org.freedesktop.policykit.exec.path">/usr/bin/easyset<' "polkit action is bound to the easyset command"
 assert_contains "$SB/policy" "<allow_active>auth_admin_keep</allow_active>" "an administrator password is required (remembered briefly)"
