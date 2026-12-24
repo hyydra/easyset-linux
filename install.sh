@@ -40,13 +40,12 @@ step() {
     fi
 }
 
-# EASYLINUX_HARDWARE=thinkpad-x280|generic forces the hardware profile (to preview or test on another machine).
+# The profile comes from hardware/profiles.tsv; EASYLINUX_HARDWARE=<id> (thinkpad-x280, generic) forces it,
+# to preview or test on another machine.
+# shellcheck source=hardware/generic/profile.sh
+source "$ROOT_DIR/hardware/generic/profile.sh"
 is_thinkpad_x280() {
-    case "${EASYLINUX_HARDWARE:-}" in
-        thinkpad-x280) return 0 ;;
-        generic) return 1 ;;
-    esac
-    grep -qs 'ThinkPad X280' "${EASYLINUX_DMI_FILE:-/sys/class/dmi/id/product_version}"
+    [ "$(hw_profile)" = thinkpad-x280 ]
 }
 
 # Per-user settings (no root): safe to run from a login script.

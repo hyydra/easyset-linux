@@ -1,0 +1,4 @@
+# Hardware profiles: the first matching row wins; no match means "generic".
+# Columns (tab separated): profile id, DMI field, regular expression, status, note
+# status: verified = measured on this model by the maintainer, reported = a user report, untested = a guess
+thinkpad-x280	product_version	ThinkPad X280	verified	USB-C PD, Thunderbolt, touchpad and suspend fixes (hardware/thinkpad-x280)

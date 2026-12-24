@@ -26,7 +26,7 @@ Take a fresh Linux install and make it behave the way you expect, in one command
 | Wayland sessions | **Untested.** Several desktop modules assume X11. |
 | Hardware | Model-specific fixes exist for the **ThinkPad X280** only and run only there. Everything else is detected by capability (for example the charge limit needs the `charge_control_*` thresholds) and skipped when missing. |
 
-The CI runs the sandboxed tests inside Ubuntu 24.04, Ubuntu rolling, Debian stable and Debian testing (advisory legs). That checks the scripts, not real hardware: nothing here replaces trying it on the machine, so read `easyset --doctor` and the `--dry-run` output first. Working on your laptop? Open an issue with the `easyset --doctor` output so it can be listed here.
+The CI runs the sandboxed tests inside Ubuntu 24.04, Ubuntu rolling, Debian stable and Debian testing (advisory legs). That checks the scripts, not real hardware: nothing here replaces trying it on the machine, so read `easyset --doctor` and the `--dry-run` output first. Working on your laptop? Open a [hardware report](https://github.com/hyydra/easyset-linux/issues/new?template=hardware-report.md) with the `easyset --doctor` output so it can be listed here. Machines are matched in `hardware/profiles.tsv` (DMI field, regular expression, status `verified`, `reported` or `untested`): a new model is one row, not new code.
 
 ## XFCE is the base
 

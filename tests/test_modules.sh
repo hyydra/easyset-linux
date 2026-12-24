@@ -94,7 +94,7 @@ if [ "$(id -u)" -eq 0 ]; then echo "  skip --system dispatch (running as root wo
 fi
 
 echo "-- graphical admin prompt: --as-root only runs shipped scripts"
-mkdir -p "$SB/rd/sub"; cp install.sh VERSION "$SB/rd/"; printf '#!/bin/sh\necho "RAN $*"\n' > "$SB/rd/sub/ok.sh"; printf 'x\n' > "$SB/rd/plain.txt"
+mkdir -p "$SB/rd/sub" "$SB/rd/hardware/generic"; cp install.sh VERSION "$SB/rd/"; cp hardware/generic/profile.sh "$SB/rd/hardware/generic/"; cp hardware/profiles.tsv "$SB/rd/hardware/"; printf '#!/bin/sh\necho "RAN $*"\n' > "$SB/rd/sub/ok.sh"; printf 'x\n' > "$SB/rd/plain.txt"
 ar() { ES_TEST=1 bash "$SB/rd/install.sh" --as-root "$@" > "$SB/out" 2>&1; }
 ar sub/ok.sh a b; assert_contains "$SB/out" "RAN a b" "a shipped script runs, with its arguments"
 ar ../etc/passwd.sh; assert_contains "$SB/out" "Refusing" "path traversal is refused"
