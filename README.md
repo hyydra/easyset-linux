@@ -122,6 +122,10 @@ The tests run fully sandboxed (temp dirs, stubbed `sudo`, fake `grub-mkconfig`);
 
 `easyset --dry-run --system` (also `--user` and `--all`) only lists the module steps it would run and changes nothing. `EASYLINUX_HARDWARE=thinkpad-x280` or `=generic` forces the hardware profile, to see what another machine would get. Both ideas come from [ubuntu-bootstrap](https://github.com/T-Green-hub/ubuntu-bootstrap), see [CREDITS.md](CREDITS.md).
 
+## Battery charge limit (ThinkPad)
+
+`easyset --charge-limit 80` stops charging at 80% (and starts again below 75%) to wear the battery less; `easyset --charge-limit status` shows the thresholds, `easyset --charge-limit off` removes the limit. The limit is applied again at every boot. It is opt-in and not part of `--system`. The idea comes from the charge limit setting of KDE Plasma and GNOME, see [CREDITS.md](CREDITS.md).
+
 ## Free icon set
 
 The outline icons are also available on their own as **easyset linux** (CC0, public domain): `make icons` builds `dist/easyset-icons-<version>.tar.gz`, which every release ships. See [iconset/README.md](iconset/README.md).

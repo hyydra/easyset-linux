@@ -234,6 +234,14 @@ else
         --boot)
             as_root bash "$ROOT_DIR/safety/harden-boot.sh"
             ;;
+        --charge-limit)   # opt-in battery charge limit (ThinkPad); status needs no root
+            shift
+            if [ "${1:-}" = status ]; then
+                bash "$ROOT_DIR/hardware/thinkpad-x280/set-charge-limit.sh" status
+            else
+                as_root bash "$ROOT_DIR/hardware/thinkpad-x280/set-charge-limit.sh" "$@"
+            fi
+            ;;
         --scroll)
             shift
             EASYLINUX_PROG="$PROG" bash "$ROOT_DIR/hardware/thinkpad-x280/set-scroll-direction.sh" "$@"
@@ -265,7 +273,7 @@ else
             as_root bash "$ROOT_DIR/safety/easylinux-rollback.sh" "$@"
             ;;
         *)
-            echo "Usage: ${PROG##*/} [--dry-run] [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --tbt-update | --me-check | --me-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
+            echo "Usage: ${PROG##*/} [--dry-run] [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --charge-limit status|50-100|off | --tbt-update | --me-check | --me-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
             exit 1
             ;;
     esac
