@@ -114,7 +114,7 @@ def _glyphs(ink):
     "wired": ('<rect x="5" y="4.5" width="14" height="9" rx="2"/><path d="M9 8h.01M12 8h.01M15 8h.01M12 13.5v3.5M6 17h12M8 17v3M16 17v3"/>', "network-wired nm-device-wired network-idle network-wired-symbolic"),
     "bell": ('<path d="M6.5 16.5v-5a5.5 5.5 0 0 1 11 0v5l1.5 1.5H5zM10 20.5a2 2 0 0 0 4 0"/>', "notification-new notification-message-email preferences-system-notifications"),
     "update": ('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5"/>',
-               "software-update-available software-update-urgent system-software-update update-notifier livepatch system-software-install"),
+               "livepatch system-software-install"),
     "notify-update": (update_waiting(), "easylinux-update"),
     "shield-update": (SHIELD + '<path d="M12 8.2v5M9.8 11l2.2 2.2 2.2-2.2"/>',
                       "mintupdate mintupdate-updates-available mintupdate-installing"),
@@ -127,7 +127,7 @@ def _glyphs(ink):
     "clock": ('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', "preferences-system-time appointment-soon org.xfce.panel.clock x-office-calendar"),
     "lock": ('<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>', "system-lock-screen changes-prevent"),
     "logout": ('<path d="M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4M14.5 8l4 4-4 4M18.5 12H9.5"/>', "system-log-out"),
-    "power": ('<path d="M12 4v8M7 7.2a7.5 7.5 0 1 0 10 0"/>', "system-shutdown system-reboot system-suspend"),
+    "power": ('<path d="M12 4v8M7 7.2a7.5 7.5 0 1 0 10 0"/>', "system-shutdown system-suspend"),
     "desktop": ('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>', "user-desktop video-display org.xfce.panel.showdesktop show-desktop"),
     "download": (folder_with('<path d="M12 10.5v5M9.8 13.6l2.2 2.2 2.2-2.2"/>'), "folder-download mintupdate-type-backport"),
     "documents": (folder_with('<path d="M8.5 12.5h7M8.5 15h5"/>'), "folder-documents"),
@@ -211,6 +211,14 @@ def _weather_names():
     return out
 
 
+def update_needed(ink):
+    """Two update arrows with a solid dot: the system has updates or needs a restart."""
+    arrows = '<path d="M4.5 12a7.5 7.5 0 0 1 13-5.1M19.5 12a7.5 7.5 0 0 1-13 5.1M17.8 2.8v4.4h-4.4M6.2 21.2v-4.4h4.4"/>'
+    return ('<mask id="badge"><rect width="24" height="24" fill="#fff"/><circle cx="19" cy="19" r="4.6" fill="#000"/></mask>'
+            '<g mask="url(#badge)">%s</g>'
+            '<circle cx="19" cy="19" r="3.4" fill="%s" stroke="none"/>' % (arrows, ink))
+
+
 def _extra(ink, base):
     d = {}
     # standard freedesktop weather names (used by GNOME-style and generic weather widgets)
@@ -250,6 +258,7 @@ def _extra(ink, base):
     d["folder-search"] = (FOLDER_FILLED + '<circle cx="11.4" cy="13" r="2"/><path d="M12.9 14.5l2 2"/>', "folder-saved-search")
     d["folder-recent"] = (FOLDER_FILLED + '<circle cx="12" cy="13.6" r="2.7"/><path d="M12 12.2v1.5l1.1.7"/>', "folder-recent")
     d["server"] = ('<rect x="4" y="4.5" width="16" height="6" rx="1.5"/><rect x="4" y="13.5" width="16" height="6" rx="1.5"/><path d="M7.5 7.5h.01M7.5 16.5h.01"/>', "network-server")
+    d["update-needed"] = (update_needed(ink), "software-update-available software-update-urgent system-software-update update-notifier")
     d["phone"] = ('<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>', "phone pda")
     d["tablet"] = ('<rect x="4" y="4.5" width="16" height="15" rx="2.5"/><path d="M11 16.8h2"/>', "tablet")
     d["player"] = ('<circle cx="12" cy="12" r="8.5"/><path d="M10 8.8l5.2 3.2-5.2 3.2z"/>', "multimedia-player")
@@ -280,7 +289,7 @@ def _extra(ink, base):
     d["display-ext-h"] = ('<rect x="2.5" y="7" width="8.5" height="10" rx="1.5"/><rect x="13" y="7" width="8.5" height="10" rx="1.5"/>', "xfce-display-left xfce-display-right xfce-display-extend-left xfce-display-extend-right")
     d["display-ext-v"] = ('<rect x="6.5" y="2.5" width="11" height="8" rx="1.5"/><rect x="6.5" y="13.5" width="11" height="8" rx="1.5"/>', "xfce-display-extend-up xfce-display-extend-down")
     d["session"] = ('<path d="M12 4v8M7 7.2a7.5 7.5 0 1 0 10 0"/>', "org.xfce.session xfsm-shutdown")
-    d["reboot"] = ('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>', "xfsm-reboot")
+    d["reboot"] = ('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>', "xfsm-reboot system-reboot")
     d["sleep"] = (MOON, "xfsm-suspend xfsm-hibernate org.xfce.powermanager")
     d["lock2"] = (base["lock"][0], "xfsm-lock")
     d["logout2"] = (base["logout"][0], "xfsm-logout")
@@ -446,6 +455,7 @@ def main(out, make_png=False, ink=INK, weather_theme=False):
             src_body = body.replace('fill="%s"' % ink, 'fill="%s"' % INK) if ink != INK else body
             put(n, svg(body, ink), src_body)
             put(n + "-symbolic", svg(body, ink), src_body)
+    put("system-reboot-symbolic", svg(update_needed(ink), ink), update_needed(ink))
     # status icons with levels
     for lvl, name in enumerate(("none", "weak", "ok", "good", "excellent")):
         for suffix in ("", "-symbolic"):

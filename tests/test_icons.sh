@@ -20,6 +20,11 @@ echo "-- symbolic icons keep their outline when GTK recolors them"
 assert_contains "$D/system-reboot-symbolic.svg" 'style="fill:none !important;stroke:#ffffff !important"' "outline stays an outline"
 assert_contains "desktop/theme/easylinux-theme" "reload_icon_users" "a mode switch reloads programs that cache icons"
 
+echo "-- restart-required / updates icon is its own, not the power symbol"
+assert_contains "$D/system-reboot-symbolic.svg" '<mask id="badge">' "restart notifier has the dot badge"
+assert_contains "$D/software-update-available-symbolic.svg" '<mask id="badge">' "updates icon has the dot badge"
+assert_lacks "$D/system-reboot.svg" '<mask id="badge">' "menu restart stays plain"
+
 echo "-- folders carry the thin 45-degree hatch"
 for n in folder folder-download folder-recent; do assert_contains "$D/$n.svg" '<clipPath id="fh">' "$n is hatched"; done
 
