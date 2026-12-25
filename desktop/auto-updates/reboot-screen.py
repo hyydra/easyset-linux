@@ -13,7 +13,7 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 POSTPONED = 10
 CSS = b"""
-window { background-color: #0067c0; }
+window { background-color: #000000; }
 label { color: #ffffff; }
 .title { font-size: 26px; font-weight: 300; }
 .line  { font-size: 16px; }
