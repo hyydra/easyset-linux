@@ -64,4 +64,21 @@ assert_no_file "$SB/orig/scalable/google-chrome.svg" "our glyph no longer covers
 assert_file "$SB/orig/scalable/web-browser.svg" "generic names keep the line glyph"
 assert_no_file "$SB/orig/scalable/org.xfce.settings.mouse.png" "settings panels are not apps: no logo linked"
 
+echo "-- icons of open windows"
+python3 -I - "$SB" > "$SB/out" 2>&1 <<'PY'
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("rw", "desktop/theme/refresh-window-icons.py")
+rw = importlib.util.module_from_spec(spec); spec.loader.exec_module(rw)
+sb = sys.argv[1]; apps = os.path.join(sb, "winapps"); theme = os.path.join(sb, "wintheme")
+os.makedirs(apps); os.makedirs(os.path.join(theme, "scalable"))
+open(os.path.join(apps, "org.gnome.Ptyxis.desktop"), "w").write("[Desktop Entry]\nIcon=org.gnome.Ptyxis\n")
+open(os.path.join(theme, "scalable", "org.gnome.Ptyxis.svg"), "w").close()
+known = rw.desktop_icons([apps])
+print("ptyxis:", os.path.basename(rw.icon_file(theme, ["ptyxis", "ptyxis"], known) or "none"))
+print("other:", rw.icon_file(theme, ["someapp"], known))
+PY
+assert_contains "$SB/out" "ptyxis: org.gnome.Ptyxis.svg" "a window is matched to its icon through its .desktop file"
+assert_contains "$SB/out" "other: None" "windows of unknown programs are left alone"
+case "$HOME" in "$SB"/*) ok "tests cannot reach the user's home" ;; *) bad "tests run with the real HOME" ;; esac
+
 finish

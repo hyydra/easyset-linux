@@ -263,6 +263,13 @@ apply() {   # $1 = light|dark
 
     docklike_accent "$accent"
 
+    # open windows keep the picture they started with: give them the icons of this mode
+    win_icons="${XDG_DATA_HOME:-$HOME/.local/share}/easylinux/theme/refresh-window-icons.py"
+    case "$icons" in
+        easylinux|easylinux-white)
+            if [ -z "${ES_TEST:-}" ] && [ -x "$win_icons" ]; then timeout 20 "$win_icons" "$icons" >/dev/null 2>&1 || true; fi ;;
+    esac
+
     reload_icon_users
 
 }

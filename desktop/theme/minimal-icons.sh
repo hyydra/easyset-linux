@@ -134,4 +134,10 @@ if [ -f "$SELF_DIR/make-xfwm4-theme.py" ]; then
     python3 -I "$SELF_DIR/make-xfwm4-theme.py" "$HOME/.themes" 2>/dev/null || echo "[skip] window frame theme not built"
 fi
 
+# windows that are already open take the rebuilt icons too
+if [ -z "${ES_TEST:-}" ] && [ -f "$SELF_DIR/refresh-window-icons.py" ] && command -v xfconf-query >/dev/null 2>&1; then
+    current="$(xfconf-query -c xsettings -p /Net/IconThemeName 2>/dev/null || true)"
+    case "$current" in easylinux|easylinux-white) timeout 20 python3 -I "$SELF_DIR/refresh-window-icons.py" "$current" 2>/dev/null || true ;; esac
+fi
+
 echo "[✓] $(find "$DIR_DARK" -name '*.svg' | wc -l) dark + $(find "$DIR_LIGHT" -name '*.svg' | wc -l) white icons (themes: easylinux / easylinux-white), inherits $PARENT"

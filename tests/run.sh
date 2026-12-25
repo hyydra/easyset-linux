@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run every tests/test_*.sh; non-zero exit if any file fails.
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 failed=0
 for t in test_*.sh; do
     echo "== $t"
