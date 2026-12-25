@@ -61,9 +61,6 @@ apply_user() {
     if command -v xfconf-query >/dev/null 2>&1; then
         step "Yaru theme" bash "$ROOT_DIR/desktop/theme/install.sh"
         step "Panel look" bash "$ROOT_DIR/desktop/theme/panel-look.sh"
-        if compgen -G "/usr/lib*/*/xfce4/panel/plugins/libdocklike.so" >/dev/null; then
-            step "Taskbar with right-click pinning" bash "$ROOT_DIR/desktop/theme/docklike-taskbar.sh"
-        fi
         step "Desktop layout" bash "$ROOT_DIR/desktop/theme/desktop-layout.sh"
         step "Start menu (Win11-style)" bash "$ROOT_DIR/desktop/theme/start-menu/install.sh"
     fi

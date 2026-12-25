@@ -122,6 +122,29 @@ write_settings_ini() {   # $1 = file $2 = gtk-theme $3 = icon-theme $4 = prefer-
     mv "$tmp" "$f"
 }
 
+# The docklike taskbar draws its own lines under running apps: give them the accent. A hex accent is
+# set as the line colour; a named one comes with the GTK theme, so the plugin follows the theme.
+docklike_accent() {   # $1 = accent
+    for rc in "${XDG_CONFIG_HOME:-$HOME/.config}"/xfce4/panel/docklike-*.rc; do
+        [ -f "$rc" ] || continue
+        before="$(cat "$rc")"
+        if is_hex_accent "$1"; then
+            pairs="indicatorColorFromTheme=false indicatorColor=$1 inactiveColor=$1"
+        else
+            pairs="indicatorColorFromTheme=true"
+        fi
+        grep -q '^\[user\]' "$rc" || echo '[user]' >> "$rc"
+        for pair in $pairs; do
+            key="${pair%%=*}"
+            if grep -q "^$key=" "$rc"; then sed -i "s|^$key=.*|$pair|" "$rc"; else sed -i "/^\[user\]/a $pair" "$rc"; fi
+        done
+        [ "$(cat "$rc")" != "$before" ] || continue
+        # end the running plugin so that it cannot save its old colours over these; the panel reloads it
+        id="${rc##*docklike-}"; id="${id%.rc}"
+        [ -n "${ES_TEST:-}${ES_NO_RESTART:-}" ] || pkill -9 -f "libdocklike\.so $id " || true
+    done
+}
+
 write_gtk_css() {   # $1 = file $2 = accent hex or empty
     f="$1"; accent="$2"
     mkdir -p "$(dirname "$f")"
@@ -237,6 +260,8 @@ apply() {   # $1 = light|dark
     # Keep XFCE panel appearance consistent with light/dark mode.
     panel_dark=false; [ "$1" = dark ] && panel_dark=true
     xfconf-query -c xfce4-panel -p /panels/dark-mode -n -t bool -s "$panel_dark" 2>/dev/null || true
+
+    docklike_accent "$accent"
 
     reload_icon_users
 

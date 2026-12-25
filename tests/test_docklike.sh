@@ -46,4 +46,12 @@ fi
 
 bash $S --undo > "$SB/out" 2>&1
 assert_eq "$(ids)" "20 2 6" "undo brings the window list back"
+# the lines under running apps take the accent
+eval "$(sed -n '/^is_hex_accent()/,/^}/p;/^docklike_accent()/,/^}/p' desktop/theme/easylinux-theme)"
+rcf="$SB/conf/xfce4/panel/docklike-21.rc"
+docklike_accent '#112233'; docklike_accent '#112233'
+assert_eq "$(grep -c '^indicatorColor=#112233' "$rcf")" 1 "a hex accent colours the line of the window in use, once"
+assert_contains "$rcf" "inactiveColor=#112233" "and the lines of the other open apps"
+docklike_accent blue
+assert_contains "$rcf" "indicatorColorFromTheme=true" "a named accent follows the theme"
 finish
