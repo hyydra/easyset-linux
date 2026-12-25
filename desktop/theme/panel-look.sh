@@ -7,8 +7,9 @@
 #   - the menu button shows its icon plus the word "Start": a wide target that is easy to hit
 #   - bar lives at the bottom of the screen, position locked, no task-list handle (no dotted
 #     drag-handle marks at the ends)
-#   - a home-folder menu, an Application Finder launcher, and a Show Desktop button (far right)
-#     are added to the bar if none is already there
+#   - a Show Desktop button (far right) is added to the bar if none is already there
+#   - the home-folder menu and the Application Finder launcher are removed (the Start menu covers both)
+#   - Windows-like split: app buttons on the left; tray, keyboard, battery, weather and clock on the right
 #   - weather plugin: flat "simplistic" icon set instead of the glossy "liquid" one
 #   - battery plugin: an icon next to the percentage instead of the coloured bar
 #   - taller start (Whisker) menu that fits the screen, without the dark outline (GTK CSS block)
@@ -178,39 +179,11 @@ for rc in "$PANEL_DIR"/battery-*.rc; do
     [ -f "$rc" ] || continue
     sed -i 's/^display_icon=.*/display_icon=true/; s/^display_bar=.*/display_bar=false/' "$rc"
 done
-# home folder, Application Finder, and Show Desktop: added once if not already on the bar
+# Show Desktop: added once if not already on the bar
 next_id() { q -l 2>/dev/null | sed -n 's|^/plugins/plugin-\([0-9][0-9]*\)$|\1|p' | sort -n | tail -1; }
-has_appfinder() {
-    local id
-    for id in $(plugin_ids launcher); do
-        grep -qs 'xfce4-appfinder' "$PANEL_DIR/launcher-$id"/*.desktop 2>/dev/null && return 0
-    done
-    return 1
-}
 bar="$(panel_paths | head -1)"
 if [ -n "$bar" ]; then
     new=()
-    if [ -z "$(plugin_ids directorymenu)" ]; then
-        id=$(( $(next_id) + 1 )); q -p "/plugins/plugin-$id" -n -t string -s directorymenu; new+=("$id")
-    fi
-    if ! has_appfinder; then
-        id=$(( $(next_id) + 1 )); q -p "/plugins/plugin-$id" -n -t string -s launcher
-        mkdir -p "$PANEL_DIR/launcher-$id"
-        cat > "$PANEL_DIR/launcher-$id/xfce4-appfinder.desktop" <<'EOF'
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Application Finder
-Comment=Find and launch applications installed on your system
-Exec=xfce4-appfinder
-Icon=org.xfce.appfinder
-Terminal=false
-StartupNotify=true
-Categories=Utility;X-XFCE;
-EOF
-        q -p "/plugins/plugin-$id/items" -n -t string -s xfce4-appfinder.desktop --force-array
-        new+=("$id")
-    fi
     if [ -z "$(plugin_ids showdesktop)" ]; then
         id=$(( $(next_id) + 1 )); q -p "/plugins/plugin-$id" -n -t string -s showdesktop; new+=("$id")
     fi
@@ -234,6 +207,59 @@ if [ -n "$pagers" ]; then
         set_panel_ids "$panel" "${keep[@]}"
     done
 fi
+# drop the home-folder menu and the Application Finder launcher: the Start menu covers both
+drop="$(plugin_ids directorymenu | tr '\n' ' ')"
+for id in $(plugin_ids launcher); do
+    if grep -qs '^Exec=xfce4-appfinder' "$PANEL_DIR/launcher-$id"/*.desktop 2>/dev/null; then drop="$drop $id"; fi
+done
+if [ -n "${drop// /}" ]; then
+    for panel in $(panel_paths); do
+        keep=(); for id in $(panel_ids "$panel"); do case " $drop " in *" $id "*) ;; *) keep+=("$id") ;; esac; done
+        set_panel_ids "$panel" "${keep[@]}"
+    done
+fi
+# Tray overflow, as in Windows: background apps go behind the tray's arrow button. Network, Bluetooth and
+# restart/update notices stay visible (charge, weather and the clock are separate panel items). Set once:
+# a choice made later in the tray's own settings is kept.
+hide_in_tray() {   # $1 = property, then names
+    local prop="$1" args=() name; shift
+    q -p "$prop" >/dev/null 2>&1 && return 0
+    for name in "$@"; do args+=(-t string -s "$name"); done
+    q -p "$prop" -n --force-array "${args[@]}"
+    if [ -f "$BACKUP" ]; then printf 'x\t%s\t-\t<unset>\n' "$prop" >> "$BACKUP"; fi
+}
+for id in $(plugin_ids systray); do
+    hide_in_tray "/plugins/plugin-$id/hidden-items" ViberPC Antigravity_status_icon_1 Claude_status_icon_1 tailscale
+    hide_in_tray "/plugins/plugin-$id/hidden-legacy-items" notes evolution-alarm-notify reminders "ibus panel"
+done
+# Windows-like split: every app button (Start, launchers, window list) on the left, then a
+# gap and a divider, then the background apps (tray), keyboard, battery, weather and clock on the right.
+for panel in $(panel_paths); do
+    ids="$(panel_ids "$panel" | tr '\n' ' ')"
+    lists=" $(plugin_ids tasklist | tr '\n' ' ') $(plugin_ids docklike | tr '\n' ' ') "
+    apps=" $(plugin_ids launcher | tr '\n' ' ') "
+    list=""; for id in $ids; do case "$lists" in *" $id "*) list="$id"; break ;; esac; done
+    [ -n "$list" ] || continue
+    left=(); move=(); right=()
+    for id in $ids; do case "$apps" in *" $id "*) move+=("$id") ;; esac; done
+    seen=0
+    for id in $ids; do
+        case "$apps" in *" $id "*) continue ;; esac
+        if [ "$id" = "$list" ]; then seen=1; continue; fi
+        if [ "$seen" = 0 ]; then left+=("$id"); else right+=("$id"); fi
+    done
+    # shellcheck disable=SC2086
+    [ "$(echo ${left[@]+"${left[@]}"} ${move[@]+"${move[@]}"} $list ${right[@]+"${right[@]}"})" = "$(echo $ids)" ] ||
+        set_panel_ids "$panel" ${left[@]+"${left[@]}"} ${move[@]+"${move[@]}"} "$list" ${right[@]+"${right[@]}"}
+    # the separator right before the tray is drawn as a line
+    prev=""
+    for id in $(panel_ids "$panel"); do
+        case " $(plugin_ids systray | tr '\n' ' ') " in
+            *" $id "*) case " $(plugin_ids separator | tr '\n' ' ') " in *" $prev "*) q -p "/plugins/plugin-$prev/style" -n -t uint -s 1 ;; esac ;;
+        esac
+        prev="$id"
+    done
+done
 # the show-desktop button stays at the far right of the bar (and nothing may sit after it)
 sd="$(plugin_ids showdesktop | paste -sd' ')"
 if [ -n "$sd" ]; then
