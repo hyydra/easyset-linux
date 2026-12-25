@@ -52,4 +52,13 @@ if [ -d /usr/share/themes/Yaru-dark/xfwm4 ]; then
 else
     echo "  skip  Yaru frames not installed"
 fi
+echo "-- apps keep their own logo"
+mkdir -p "$SB/share/applications" "$SB/share/icons/hicolor/48x48/apps" "$SB/share/icons/hicolor/256x256/apps"
+printf '[Desktop Entry]\nIcon=google-chrome\n' > "$SB/share/applications/google-chrome.desktop"
+touch "$SB/share/icons/hicolor/48x48/apps/google-chrome.png" "$SB/share/icons/hicolor/256x256/apps/google-chrome.png"
+ES_SHARE_DIRS="$SB/share" python3 desktop/theme/make-icons.py "$SB/orig" --originals > "$SB/out" 2>&1
+assert_eq "$(readlink "$SB/orig/scalable/google-chrome.png")" "$SB/share/icons/hicolor/256x256/apps/google-chrome.png" "the largest original is linked"
+assert_no_file "$SB/orig/scalable/google-chrome.svg" "our glyph no longer covers it"
+assert_file "$SB/orig/scalable/web-browser.svg" "generic names keep the line glyph"
+
 finish

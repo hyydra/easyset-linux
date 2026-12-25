@@ -81,7 +81,7 @@ write("symbolic", "battery-level-100-charged-symbolic", svg(100, True, True))
 write("symbolic", "battery-missing-symbolic", svg(0, False, True, missing=True))
 PY
 
-    python3 -I "$MAKE" "$DIR" --ink "$INK" --weather >/dev/null
+    python3 -I "$MAKE" "$DIR" --ink "$INK" --weather --originals >/dev/null
     # the weather panel plugin has its own icon-theme folder (PNGs with a transparent background)
     if [ -d "$DIR/weather" ]; then
         W="${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/weather/icons/$NAME"

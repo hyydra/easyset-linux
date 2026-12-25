@@ -10,6 +10,7 @@ under OUTPUT_DIR/png/{black,white}/<size>/.
 --ink sets the stroke/fill color for generated SVGs (default #4b5563). Use #2e3436 for
 dark icons (light mode) or #ffffff for white icons (dark mode).
 """
+import glob
 import os
 import re
 import sys
@@ -429,7 +430,57 @@ def write_weather_theme(out, ink):
         f.write("Name=easylinux\nAuthor=easyset linux\nDescription=Line weather icons with a transparent background\nLicense=GPL-3\n")
 
 
-def main(out, make_png=False, ink=INK, weather_theme=False):
+# system notices keep our glyph even if a menu entry names them
+KEEP_OURS = {"software-update-available", "software-update-urgent", "system-software-update", "update-notifier"}
+
+
+def original_icons(share_dirs=None):
+    """{icon name: file} of the logos installed apps ship themselves (those shown in the menus)."""
+    if share_dirs is None:
+        env = os.environ.get("ES_SHARE_DIRS")
+        share_dirs = env.split(":") if env else [os.path.expanduser("~/.local/share"), "/usr/local/share", "/usr/share",
+                                                 "/var/lib/flatpak/exports/share"]
+    names = set()
+    for share in share_dirs:
+        for path in glob.glob(os.path.join(share, "applications", "*.desktop")):
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    entry = f.read().split("[Desktop Entry]", 1)[-1].split("\n[", 1)[0]
+            except OSError:
+                continue
+            keys = dict(line.split("=", 1) for line in entry.splitlines() if "=" in line)
+            name = keys.get("Icon", "").strip()
+            if name and "/" not in name and not name.endswith("-symbolic") \
+                    and keys.get("NoDisplay", "").strip() != "true" and name not in KEEP_OURS:
+                names.add(name)
+
+    def size(path):
+        part = path.split(os.sep)[-3].split("x")[0]
+        return 100000 if part == "scalable" else int(part) if part.isdigit() else 0
+
+    found = {}
+    for name in sorted(names):
+        for share in share_dirs:
+            hits = [h for h in glob.glob(os.path.join(share, "icons", "hicolor", "*", "apps", glob.escape(name) + ".*"))
+                    if h.endswith((".svg", ".png"))]
+            hits = sorted(hits, key=size, reverse=True) or \
+                [h for h in (os.path.join(share, "pixmaps", name + e) for e in (".svg", ".png", ".xpm")) if os.path.exists(h)]
+            if hits:
+                found[name] = hits[0]
+                break
+    return found
+
+
+def link_originals(d, originals):
+    """Point the theme at the apps' own logos (also wins over the inherited elementary icons)."""
+    for name, path in originals.items():
+        for old in (name + ".svg", name + ".png", name + ".xpm"):
+            if os.path.lexists(os.path.join(d, old)):
+                os.remove(os.path.join(d, old))
+        os.symlink(path, os.path.join(d, name + os.path.splitext(path)[1]))
+
+
+def main(out, make_png=False, ink=INK, weather_theme=False, originals=False):
     if make_png and not png_renderer_available():
         print("warning: SVG->PNG renderer unavailable (need python3-gi, "
               "gir1.2-gdkpixbuf-2.0 and librsvg2-common); building SVG-only icons",
@@ -503,6 +554,8 @@ def main(out, make_png=False, ink=INK, weather_theme=False):
                     render_png(text, os.path.join(out, "png", variant, str(size), name + ".png"), size)
 
     protect_symbolic(out)
+    if originals:
+        link_originals(d, original_icons())
     if weather_theme:
         write_weather_theme(out, ink)
 
@@ -515,9 +568,11 @@ if __name__ == "__main__":
     args = [a for a in args if a != "--png"]
     weather_theme = "--weather" in args
     args = [a for a in args if a != "--weather"]
+    originals = "--originals" in args
+    args = [a for a in args if a != "--originals"]
     ink = INK
     if "--ink" in args:
         i = args.index("--ink")
         ink = args[i + 1]
         args = args[:i] + args[i + 2:]
-    main(args[0], make_png=make_png, ink=ink, weather_theme=weather_theme)
+    main(args[0], make_png=make_png, ink=ink, weather_theme=weather_theme, originals=originals)
