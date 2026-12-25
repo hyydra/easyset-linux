@@ -430,11 +430,12 @@ def write_weather_theme(out, ink):
         f.write("Name=easylinux\nAuthor=easyset linux\nDescription=Line weather icons with a transparent background\nLicense=GPL-3\n")
 
 
-# system notices keep our glyph even if a menu entry names them
-KEEP_OURS = {"software-update-available", "software-update-urgent", "system-software-update", "update-notifier"}
+# system notices and the screenshot tool keep our glyph even if a menu entry names them
+KEEP_OURS = {"software-update-available", "software-update-urgent", "system-software-update", "update-notifier",
+             "org.xfce.screenshooter"}
 
 
-SYSTEM_ENTRIES = {"Settings", "DesktopSettings", "X-XFCE-SettingsDialog", "X-Xfce-Toplevel", "TrayIcon"}
+SYSTEM_ENTRIES = {"Settings", "DesktopSettings", "X-XFCE-SettingsDialog", "X-Xfce-Toplevel", "TrayIcon", "TerminalEmulator"}
 
 
 def original_icons(share_dirs=None):
@@ -455,7 +456,7 @@ def original_icons(share_dirs=None):
             name = keys.get("Icon", "").strip()
             if name and "/" not in name and not name.endswith("-symbolic") \
                     and keys.get("NoDisplay", "").strip() != "true" and name not in KEEP_OURS:
-                # settings panels, tray helpers and "preferred application" shortcuts are not apps
+                # settings panels, terminals, tray helpers and "preferred application" shortcuts are not apps
                 (system if SYSTEM_ENTRIES & set(keys.get("Categories", "").split(";")) else names).add(name)
     names -= system
 
