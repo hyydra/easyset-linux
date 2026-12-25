@@ -11,6 +11,7 @@ under OUTPUT_DIR/png/{black,white}/<size>/.
 dark icons (light mode) or #ffffff for white icons (dark mode).
 """
 import os
+import re
 import sys
 
 INK = "#4b5563"
@@ -363,6 +364,52 @@ def render_png(svg_text, out_path, size):
     pb.savev(out_path, 'png', [], [])
 
 
+SHAPES = re.compile(r'<(/?)(svg|g|mask|clipPath|defs|path|rect|circle|ellipse|polygon|polyline|line)\b([^<>]*?)(/?)>')
+
+
+def keep_fill(text):
+    """Make a symbolic icon survive GTK's recoloring.
+
+    For *-symbolic icons GTK forces a fill and "stroke: none" (!important) onto the shapes, which
+    turns outline icons into solid blobs. An inline !important style wins over that, so state each
+    shape's intended fill and stroke (its own, or inherited from its group) on the shape itself.
+    """
+    stack = [("#000000", "none")]
+
+    def one(m):
+        closing, tag, attrs, selfclosing = m.groups()
+        if closing:
+            if tag in ("svg", "g", "mask", "clipPath", "defs") and len(stack) > 1:
+                stack.pop()
+            return m.group(0)
+        fill, stroke = stack[-1]
+        own_fill = re.search(r'\sfill="([^"]*)"', attrs)
+        own_stroke = re.search(r'\sstroke="([^"]*)"', attrs)
+        fill = own_fill.group(1) if own_fill else fill
+        stroke = own_stroke.group(1) if own_stroke else stroke
+        if tag in ("svg", "g", "mask", "clipPath", "defs"):
+            if not selfclosing:
+                stack.append((fill, stroke))
+            return m.group(0)
+        if "style=" in attrs:
+            return m.group(0)
+        return '<%s%s style="fill:%s !important;stroke:%s !important"%s>' % (tag, attrs, fill, stroke, selfclosing)
+
+    return SHAPES.sub(one, text)
+
+
+def protect_symbolic(out):
+    """Apply keep_fill to every *-symbolic.svg below OUTPUT_DIR (also ones written by others)."""
+    for root, _, files in os.walk(out):
+        for name in files:
+            if name.endswith("-symbolic.svg"):
+                path = os.path.join(root, name)
+                with open(path) as f:
+                    text = f.read()
+                with open(path, "w") as f:
+                    f.write(keep_fill(text))
+
+
 def write_weather_theme(out, ink):
     """An icon theme for the xfce4-weather panel plugin: transparent PNGs in 22/48/128 + theme.info."""
     base = os.path.join(out, "weather")
@@ -445,6 +492,7 @@ def main(out, make_png=False, ink=INK, weather_theme=False):
                 for size in PNG_SIZES:
                     render_png(text, os.path.join(out, "png", variant, str(size), name + ".png"), size)
 
+    protect_symbolic(out)
     if weather_theme:
         write_weather_theme(out, ink)
 

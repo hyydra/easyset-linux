@@ -16,6 +16,10 @@ for n in weather-clear weather-few-clouds-night weather-storm weather-severe-ale
     assert_file "$D/$n.svg" "icon $n exists"
 done
 
+echo "-- symbolic icons keep their outline when GTK recolors them"
+assert_contains "$D/system-reboot-symbolic.svg" 'style="fill:none !important;stroke:#ffffff !important"' "outline stays an outline"
+assert_contains "desktop/theme/easylinux-theme" "reload_icon_users" "a mode switch reloads programs that cache icons"
+
 echo "-- folders carry the thin 45-degree hatch"
 for n in folder folder-download folder-recent; do assert_contains "$D/$n.svg" '<clipPath id="fh">' "$n is hatched"; done
 

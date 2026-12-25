@@ -77,6 +77,33 @@ yaru_theme() {   # $1 = light|dark
     echo "$base$suffix|$base"
 }
 
+# Start a program that must outlive this script: under the theme timer (a oneshot systemd service)
+# anything started as a plain background child is killed as soon as the service ends.
+start_detached() {
+    if command -v systemd-run >/dev/null 2>&1 &&
+        systemd-run --user --collect --quiet "$@" >/dev/null 2>&1; then
+        return 0
+    fi
+    (setsid "$@" >/dev/null 2>&1 &)
+}
+
+# Programs that keep the old (white or dark) icons in memory are reloaded after a mode switch.
+reload_icon_users() {
+    [ -z "${ES_NO_RESTART:-}" ] && [ -z "${ES_TEST:-}" ] || return 0
+    for app in nm-applet xfce4-notes; do
+        if pkill -x "$app" 2>/dev/null; then
+            sleep 1
+            start_detached "$app"
+        fi
+    done
+    pgrep -x xfce4-panel >/dev/null 2>&1 || return 0
+    # The weather plugin saves the icon folder it has loaded when the panel restarts, which would
+    # undo the new setting: end it without a chance to save, then restart the panel.
+    pkill -9 -f 'wrapper-2\.0 .*libweather\.so' 2>/dev/null || true
+    # run in the foreground (it only sends a message): a background child could be killed first
+    timeout 15 xfce4-panel -r >/dev/null 2>&1 || true
+}
+
 write_settings_ini() {   # $1 = file $2 = gtk-theme $3 = icon-theme $4 = prefer-dark (true/false)
     f="$1"; gtk="$2"; icons="$3"; dark="$4"
     mkdir -p "$(dirname "$f")"
@@ -211,10 +238,8 @@ apply() {   # $1 = light|dark
     panel_dark=false; [ "$1" = dark ] && panel_dark=true
     xfconf-query -c xfce4-panel -p /panels/dark-mode -n -t bool -s "$panel_dark" 2>/dev/null || true
 
-    # Refresh panel so taskbar/theme colors don't get mixed after a mode switch.
-    if [ -z "${ES_NO_RESTART:-}" ] && [ -z "${ES_TEST:-}" ] && pgrep -x xfce4-panel >/dev/null 2>&1; then
-        (setsid xfce4-panel -r >/dev/null 2>&1 &)
-    fi
+    reload_icon_users
+
 }
 
 case "${1:-status}" in
