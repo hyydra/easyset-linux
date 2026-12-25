@@ -143,8 +143,6 @@ The tests run fully sandboxed (temp dirs, stubbed `sudo`, fake `grub-mkconfig`);
 
 `easyset --auto-updates` (opt-in, not part of `--system`) installs `unattended-upgrades` and lets it update the Ubuntu archive **and every third-party apt repository that is configured at that moment** (Chrome, Tailscale, vendor repositories such as Claude Desktop's), without ever rebooting by itself, and adds a daily timer that updates the user's Flatpak apps. Snaps already refresh themselves. Auto-updating a third-party repository is a trust decision, so re-run it after you add a new repository and remove `/etc/apt/apt.conf.d/51easylinux-auto-updates` to stop (`desktop/auto-updates/install.sh --undo` removes the Flatpak timer).
 
-`easyset --reboot-after-sleep` (opt-in) makes a required restart happen by itself: when the machine wakes from sleep and `/var/run/reboot-required` exists, it shows a full-screen, Windows-style screen with a 60 second countdown and a **Postpone** button, then reboots. **Unsaved work is lost.** It never reboots while a package install is running and respects programs that block shutdown. If the screen is locked you will not see the countdown and it reboots when it ends. Cancel with Postpone or `sudo systemctl stop easylinux-reboot-after-sleep`; remove the feature with `easyset --reboot-after-sleep --undo`.
-
 ## Free icon set
 
 The outline icons are also available on their own as **easyset linux** (CC0, public domain): `make icons` builds `dist/easyset-icons-<version>.tar.gz`, which every release ships. See [iconset/README.md](iconset/README.md).
