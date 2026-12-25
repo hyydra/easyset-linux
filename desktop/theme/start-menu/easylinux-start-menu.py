@@ -954,8 +954,53 @@ def taskbar_launchers(app_id):
     return found
 
 
+# With the docklike taskbar (docklike-taskbar.sh) pins live in its own file, not in launcher plugins.
+def _docklike_id():
+    _panel, ids, _tl = _taskbar_panel()
+    for i in ids:
+        if _xfconf('-p', '/plugins/plugin-%d' % i)[1].strip() == 'docklike':
+            return i
+    return None
+
+
+def _docklike_rc(plugin_id):
+    return Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')) / 'xfce4/panel' / ('docklike-%d.rc' % plugin_id)
+
+
+def docklike_pinned(plugin_id):
+    cfg = configparser.ConfigParser(interpolation=None, delimiters=('=',))
+    cfg.optionxform = str
+    cfg.read(_docklike_rc(plugin_id))
+    return [x for x in cfg.get('user', 'pinned', fallback='').split(';') if x]
+
+
+def docklike_set_pinned(plugin_id, pinned):
+    rc = _docklike_rc(plugin_id)
+    cfg = configparser.ConfigParser(interpolation=None, delimiters=('=',))
+    cfg.optionxform = str
+    cfg.read(rc)
+    if not cfg.has_section('user'):
+        cfg.add_section('user')
+    cfg.set('user', 'pinned', ''.join(x + ';' for x in pinned))
+    rc.parent.mkdir(parents=True, exist_ok=True)
+    with open(rc, 'w') as f:
+        cfg.write(f, space_around_delimiters=False)
+    if os.environ.get('ES_NO_RESTART') or os.environ.get('ES_TEST'):
+        return
+    # end the running plugin without letting it save its old list over ours, then reload
+    subprocess.run(['pkill', '-9', '-f', r'libdocklike\.so %d ' % plugin_id], check=False)
+    _reload_panel()
+
+
+def _dock_name(app_id):
+    return app_id[:-len('.desktop')] if app_id.endswith('.desktop') else app_id
+
+
 def is_pinned_to_taskbar(app_id):
     try:
+        dock = _docklike_id()
+        if dock is not None:
+            return _dock_name(app_id).lower() in (x.lower() for x in docklike_pinned(dock))
         return bool(taskbar_launchers(app_id))
     except Exception:
         return False
@@ -981,6 +1026,12 @@ def _set_plugin_ids(panel, ids):
 
 def pin_to_taskbar(app):
     """Add the app as a launcher button left of the window list. True on success."""
+    dock = _docklike_id()
+    if dock is not None:
+        if is_pinned_to_taskbar(app['id']):
+            return False
+        docklike_set_pinned(dock, docklike_pinned(dock) + [_dock_name(app['id'])])
+        return True
     panel, ids, tasklist = _taskbar_panel()
     if not panel or taskbar_launchers(app['id']):
         return False
@@ -1000,6 +1051,13 @@ def pin_to_taskbar(app):
 
 def unpin_from_taskbar(app_id):
     """Remove the app's launcher button from the panel. True when one was removed."""
+    dock = _docklike_id()
+    if dock is not None:
+        if not is_pinned_to_taskbar(app_id):
+            return False
+        name = _dock_name(app_id).lower()
+        docklike_set_pinned(dock, [x for x in docklike_pinned(dock) if x.lower() != name])
+        return True
     panel, ids, _tl = _taskbar_panel()
     removed = False
     for i in taskbar_launchers(app_id):
