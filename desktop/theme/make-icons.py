@@ -434,13 +434,16 @@ def write_weather_theme(out, ink):
 KEEP_OURS = {"software-update-available", "software-update-urgent", "system-software-update", "update-notifier"}
 
 
+SYSTEM_ENTRIES = {"Settings", "DesktopSettings", "X-XFCE-SettingsDialog", "X-Xfce-Toplevel", "TrayIcon"}
+
+
 def original_icons(share_dirs=None):
     """{icon name: file} of the logos installed apps ship themselves (those shown in the menus)."""
     if share_dirs is None:
         env = os.environ.get("ES_SHARE_DIRS")
         share_dirs = env.split(":") if env else [os.path.expanduser("~/.local/share"), "/usr/local/share", "/usr/share",
                                                  "/var/lib/flatpak/exports/share"]
-    names = set()
+    names, system = set(), set()
     for share in share_dirs:
         for path in glob.glob(os.path.join(share, "applications", "*.desktop")):
             try:
@@ -452,7 +455,9 @@ def original_icons(share_dirs=None):
             name = keys.get("Icon", "").strip()
             if name and "/" not in name and not name.endswith("-symbolic") \
                     and keys.get("NoDisplay", "").strip() != "true" and name not in KEEP_OURS:
-                names.add(name)
+                # settings panels, tray helpers and "preferred application" shortcuts are not apps
+                (system if SYSTEM_ENTRIES & set(keys.get("Categories", "").split(";")) else names).add(name)
+    names -= system
 
     def size(path):
         part = path.split(os.sep)[-3].split("x")[0]
