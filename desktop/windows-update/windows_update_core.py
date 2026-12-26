@@ -62,10 +62,16 @@ def log(message):
 
 
 def notify(title, message, urgency="normal"):
+    """Popup with a Dismiss button (a plain one where notify-send has no buttons: libnotify before 0.8)."""
+    args = ["--app-name=Windows Update", "--icon=easylinux-update", f"--urgency={urgency}", title, message]
     try:
-        subprocess.run(["notify-send", "--app-name=Windows Update", "--icon=easylinux-update",
-                        f"--urgency={urgency}", title, message],
-                       check=False, stderr=subprocess.DEVNULL)
+        usage = subprocess.run(["notify-send", "--help"], check=False, capture_output=True, text=True).stdout
+        if "--action" in usage:
+            # it runs until the popup is closed, so do not wait for it
+            subprocess.Popen(["notify-send", "--action=dismiss=Dismiss"] + args, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        else:
+            subprocess.run(["notify-send"] + args, check=False, stderr=subprocess.DEVNULL)
     except OSError:
         log(f"Notification not shown: {title}: {message}")
 

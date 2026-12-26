@@ -50,6 +50,22 @@ check(u.load_settings()['check_easylinux_updates'] is False, 'switch off is read
 (sb / 'cfg' / 'easylinux' / 'settings.json').write_text('{')
 check(u.load_settings()['check_easylinux_updates'] is True, 'check is on by default (broken file)')
 
+# popups: a Dismiss button, or a plain popup where notify-send has no buttons (libnotify before 0.8)
+real_run, real_popen, real_which = u.subprocess.run, u.subprocess.Popen, u.shutil.which
+sent, helptext = [], ['  -A, --action=[NAME=]Text']
+def fake_run(cmd, **kw):
+    if '--help' not in cmd: sent.append(cmd)
+    return u.subprocess.CompletedProcess(cmd, 0, stdout=helptext[0] if '--help' in cmd else 'update\n')
+u.subprocess.run, u.subprocess.Popen, u.shutil.which = fake_run, lambda cmd, **kw: sent.append(cmd), lambda n: '/usr/bin/' + n
+u.notify('T', 'B')
+check('dismiss=Dismiss' in sent[-1], 'a message popup has a Dismiss button')
+check(u.notify('T', 'B', {'update': 'Update now', 'later': 'Later'}) == 'update' and 'later=Later' in sent[-1], 'the update popup returns the clicked button')
+helptext[0] = ''
+u.notify('T', 'B')
+check('-A' not in sent[-1] and sent[-1][-2:] == ['T', 'B'], 'old notify-send: plain popup')
+check(u.notify('T', 'B', {'update': 'Update now'}) is None and '-A' not in sent[-1] and 'easylinux-update apply' in sent[-1][-1], 'old notify-send: the update popup says which command to run')
+u.subprocess.run, u.subprocess.Popen, u.shutil.which = real_run, real_popen, real_which
+
 # notified once per version
 (sb / 'cfg' / 'easylinux' / 'settings.json').write_text('{}')
 shown = []

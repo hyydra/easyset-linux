@@ -198,6 +198,11 @@ assert_contains "$SB/out" "easylinux --tbt-update" "the fix command is shown"
 printf '#!/bin/sh\necho "$@" >> %s/notified\n' "$SB" > "$SB/bin/notify-send"; chmod +x "$SB/bin/notify-send"
 tbt dmi-x280 --notify
 assert_contains "$SB/notified" "Thunderbolt firmware is outdated" "--notify shows a desktop notification"
+assert_lacks "$SB/notified" "--action" "no button where notify-send does not support one"
+printf '#!/bin/sh\n[ "$1" = --help ] && { echo "  -A, --action=[NAME=]Text"; exit 0; }\necho "$@" >> %s/notified\n' "$SB" > "$SB/bin/notify-send"
+rm -f "$SB/notified"; tbt dmi-x280 --notify
+for _ in $(seq 50); do [ -s "$SB/notified" ] && break; sleep 0.1; done
+assert_contains "$SB/notified" "--action=dismiss=Dismiss" "the notification has a Dismiss button"
 echo "20.0" > "$SB/tbt/nvm_version"; rm -f "$SB/notified"; tbt dmi-x280 --notify
 assert_contains "$SB/out" "not affected" "NVM 20.0 is fine"
 assert_no_file "$SB/notified" "no notification when the firmware is fixed"

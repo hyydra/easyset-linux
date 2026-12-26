@@ -41,8 +41,13 @@ cat <<EOF
 EOF
 
 if [ "${1:-}" = --notify ] && command -v notify-send >/dev/null 2>&1; then
-    notify-send -u critical -i battery-caution "ThinkPad Thunderbolt firmware is outdated" \
-        "NVM $nvm can stop USB-C charging. Update it with: sudo easylinux --tbt-update" 2>/dev/null || true
+    popup=(-u critical -i battery-caution "ThinkPad Thunderbolt firmware is outdated"
+        "NVM $nvm can stop USB-C charging. Update it with: sudo easylinux --tbt-update")
+    case "$(notify-send --help 2>/dev/null || true)" in
+        # with a button notify-send runs until the popup is closed, so do not wait for it
+        *--action*) nohup notify-send --action=dismiss=Dismiss "${popup[@]}" >/dev/null 2>&1 & ;;
+        *) notify-send "${popup[@]}" 2>/dev/null || true ;;   # libnotify before 0.8 has no buttons
+    esac
 fi
 
 if [ "${1:-}" = --update ]; then

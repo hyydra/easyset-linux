@@ -22,7 +22,8 @@ stub dpkg 'echo "dpkg $*" >> "$CALLS"; exit "${DPKG_RC:-0}"'
 # shellcheck disable=SC2016
 stub flatpak 'echo "flatpak $*" >> "$CALLS"; exit "${FLATPAK_RC:-0}"'
 # shellcheck disable=SC2016
-stub notify-send 'echo "notify $*" >> "$CALLS"'
+stub notify-send '[ "$1" = --help ] && { echo "$NS_HELP"; exit 0; }
+echo "notify $*" >> "$CALLS"'
 # shellcheck disable=SC2016
 stub systemd-inhibit '[ -z "$NO_INHIBIT" ] || exit 1; echo "inhibit" >> "$CALLS"; while [ "${1#--}" != "$1" ]; do shift; done; exec "$@"'
 stub sudo 'echo "SUDO USED" >> "$CALLS"; exit 1'
@@ -43,6 +44,15 @@ def error(func, *a):
     try: func(*a)
     except c.UpdateError as e: return e
 def boot(x): open(c.BOOT_ID_FILE, "w").write(x)
+
+reset(); c.notify("T", "M")
+check("plain popup where notify-send has no buttons", "notify" in calls() and "--action" not in calls())
+reset(NS_HELP="  -A, --action=[NAME=]Text"); c.notify("T", "M")
+for _ in range(50):
+    if calls(): break
+    time.sleep(0.1)
+check("popup has a Dismiss button", "--action=dismiss=Dismiss" in calls())
+os.environ.pop("NS_HELP")
 
 reset()
 check("plan lists only packages to install", c.plan() == ["foo", "linux-image-x"])

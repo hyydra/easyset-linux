@@ -122,18 +122,28 @@ def from_apt_repo():
 
 
 def notify(title, body, actions=None):
-    """Desktop notification. With actions ({key: label}) waits for a click and returns the key."""
+    """Desktop notification. With actions ({key: label}) waits for a click and returns the key;
+    without, it has a Dismiss button. notify-send before 0.8 has no buttons: a plain popup then."""
     exe = shutil.which('notify-send')
     if not exe:
         return None
     cmd = [exe, '-a', 'easylinux', '-i', 'software-update-available']
-    if actions:
+    try:
+        usage = subprocess.run([exe, '--help'], capture_output=True, text=True, timeout=15).stdout
+        if '--action' not in usage:
+            if actions:
+                body += ' To update, run: easylinux-update apply'
+            subprocess.run(cmd + [title, body], capture_output=True, timeout=15)
+            return None
+        if not actions:
+            # it runs until the popup is closed, so do not wait for it
+            subprocess.Popen(cmd + ['-A', 'dismiss=Dismiss', title, body], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return None
         for k, label in actions.items():
             cmd += ['-A', '%s=%s' % (k, label)]
-        cmd += ['--wait', '-t', '0']
-    try:
-        r = subprocess.run(cmd + [title, body], capture_output=True, text=True, timeout=900 if actions else 15)
-        return r.stdout.strip() if actions else None
+        r = subprocess.run(cmd + ['--wait', '-t', '0', title, body], capture_output=True, text=True, timeout=900)
+        return r.stdout.strip()
     except Exception:
         return None
 
