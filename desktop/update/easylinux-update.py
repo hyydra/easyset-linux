@@ -180,10 +180,25 @@ def apply():
         if not pkexec:
             print('The administrator prompt (pkexec) is not installed. Run: sudo apt update && sudo apt install --only-upgrade easyset')
             return False
+        before = installed_version()
         ok = _run([pkexec, '--disable-internal-agent', 'sh', '-c',
                    'apt-get update && apt-get install --only-upgrade -y easyset'])
-        notify('easylinux', 'Updated.' if ok else 'The update did not finish. Nothing was changed by easylinux.')
-        return ok
+        if not ok:
+            notify('easylinux', 'The update did not finish. Nothing was changed by easylinux.')
+            return False
+        # apt also succeeds when it has nothing newer: look at what is installed now
+        after = installed_version()
+        state = load_state()
+        if is_newer(after, before):
+            notify('easylinux', 'Updated to %s.' % after)
+        elif is_newer(state.get('latest'), after):
+            state.pop('notified', None)                  # announce it again at the next check
+            save_state(state)
+            notify('easylinux', '%s is not in the apt repo yet. You will be asked again later.' % state['latest'])
+            return False
+        else:
+            notify('easylinux', 'easyset is already up to date.')
+        return True
     clone = source_clone()
     if clone:
         if subprocess.run(['git', '-C', str(clone), 'status', '--porcelain', '--untracked-files=no'],

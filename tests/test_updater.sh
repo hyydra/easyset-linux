@@ -66,6 +66,29 @@ import contextlib, io
 with contextlib.redirect_stdout(io.StringIO()):
     res = u.apply()
 check(res is False, 'unknown install channel: apply does nothing')
+
+# apt channel: "Updated" only when the installed version really changed
+u.from_apt_repo = lambda: True
+u.shutil.which = lambda name: '/usr/bin/' + name
+told = []
+u.notify = lambda t, b, a=None: told.append(b)
+def apt_run(before, after, ok=True):
+    """apply() with apt going from version before to after, when 0.5.0 was announced."""
+    cur = {'v': before}
+    u.installed_version = lambda: cur['v']
+    def run(cmd, **kw):
+        cur['v'] = after
+        return ok
+    u._run = run
+    u.save_state({'checked': 5.0, 'latest': '0.5.0', 'notified': '0.5.0'})
+    told.clear()
+    return u.apply()
+check(apt_run('0.4.1', '0.5.0') is True and told == ['Updated to 0.5.0.'], 'apt update that worked is reported')
+check(u.load_state().get('notified') == '0.5.0', 'after an update the version is not announced again')
+check(apt_run('0.4.1', '0.4.1') is False and 'not in the apt repo yet' in told[0], 'apt has no newer version yet: says so, not "Updated"')
+check('notified' not in u.load_state(), 'and the version is announced again at the next check')
+check(apt_run('0.5.0', '0.5.0') is True and 'already up to date' in told[0], 'nothing newer to install: already up to date')
+check(apt_run('0.4.1', '0.4.1', ok=False) is False and 'did not finish' in told[0], 'a failed update is reported')
 PY
 while IFS='|' read -r status msg; do
     if [ "$status" = "OK" ]; then ok "$msg"; else bad "$msg"; fi
