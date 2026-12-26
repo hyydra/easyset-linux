@@ -90,8 +90,11 @@ install -m 755 "$SCRIPT_DIR/desktop-layout.sh" "$STAGE/desktop-layout.sh"
 install -m 755 "$SCRIPT_DIR/minimal-icons.sh" "$STAGE/minimal-icons.sh"
 install -m 755 "$SCRIPT_DIR/nm-signal-icons.sh" "$STAGE/nm-signal-icons.sh"
 install -m 755 "$SCRIPT_DIR/make-icons.py" "$STAGE/make-icons.py"
+install -m 755 "$SCRIPT_DIR/refresh-window-icons.py" "$STAGE/refresh-window-icons.py"
+install -m 755 "$SCRIPT_DIR/make-xfwm4-theme.py" "$STAGE/make-xfwm4-theme.py"
 install -m 755 "$SCRIPT_DIR/spellcheck-off.sh" "$STAGE/spellcheck-off.sh"
 install -m 755 "$SCRIPT_DIR/easylinux-enforce" "$STAGE/easylinux-enforce"
+install -m 755 "$SCRIPT_DIR/panel-guard.py" "$STAGE/panel-guard.py"
 install -m 755 "$SCRIPT_DIR/start-menu/install.sh" "$STAGE/start-menu/install.sh"
 install -m 755 "$SCRIPT_DIR/start-menu/easylinux-start-menu.py" "$STAGE/start-menu/easylinux-start-menu.py"
 cat > "$HOME/.local/bin/easylinux-enforce" <<WRAP
@@ -121,9 +124,25 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
+# Panel items taken off with XFCE's own "Remove" come back; only Unpin takes an app off the taskbar.
+cat > "$UNITS/easylinux-panel-guard.service" <<EOF
+[Unit]
+Description=easylinux: keep the taskbar items in place
+
+[Service]
+ExecStart=$STAGE/panel-guard.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOF
+
 if [ -z "${ES_TEST:-}" ] && systemctl --user daemon-reload 2>/dev/null; then
     systemctl --user enable --now easylinux-theme.timer >/dev/null 2>&1 || true
     systemctl --user enable --now easylinux-enforce.timer >/dev/null 2>&1 || true
+    systemctl --user enable easylinux-panel-guard.service >/dev/null 2>&1 || true
+    systemctl --user restart easylinux-panel-guard.service >/dev/null 2>&1 || true
     echo "[✓] Light/dark + enforce timers enabled (systemd --user)"
 else
     echo "[!] systemd --user not available: switch by hand with 'easylinux-theme light|dark|toggle'"

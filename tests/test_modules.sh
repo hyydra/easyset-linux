@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# opencodeM
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 sandbox
 cd "$TEST_ROOT" || exit 1
@@ -9,16 +8,22 @@ export XDG_CONFIG_HOME="$SB/cfg"; mkdir -p "$SB/cfg/xfce4" "$SB/cfg/kitty"
 printf 'font_size 12\n' > "$SB/cfg/kitty/kitty.conf"
 printf 'TerminalEmulator=xfce4-terminal\nWebBrowser=firefox\n' > "$SB/cfg/xfce4/helpers.rc"
 printf '#!/bin/sh\n' > "$SB/bin/kitty"; chmod +x "$SB/bin/kitty"
+mkdir -p "$SB/sysapps"; printf '[Desktop Entry]\nName=Terminal\nExec=xfce4-terminal\nNoDisplay=false\n' > "$SB/sysapps/xfce4-terminal.desktop"
+export EASYLINUX_SYS_APPS="$SB/sysapps" XDG_DATA_HOME="$SB/data"
 PATH="$SB/bin:$PATH" bash desktop/windows-clipboard/install.sh >/dev/null 2>&1
 PATH="$SB/bin:$PATH" bash desktop/windows-clipboard/install.sh >/dev/null 2>&1
+assert_contains "$SB/data/applications/xfce4-terminal.desktop" "NoDisplay=true" "other terminals are hidden from the menu"
+assert_eq "$(grep -c '^NoDisplay=' "$SB/data/applications/xfce4-terminal.desktop")" 1 "single NoDisplay line"
 assert_contains "$SB/cfg/kitty/easylinux.conf" "map ctrl+c copy_and_clear_or_interrupt" "Ctrl+C = copy or interrupt"
 assert_contains "$SB/cfg/kitty/easylinux.conf" "map ctrl+v paste_from_clipboard" "Ctrl+V = paste"
 assert_eq "$(grep -c '^include easylinux.conf$' "$SB/cfg/kitty/kitty.conf")" 1 "include line added once (idempotent)"
 assert_contains "$SB/cfg/xfce4/helpers.rc" "TerminalEmulator=kitty" "default terminal switched to kitty"
 bash desktop/windows-clipboard/uninstall.sh >/dev/null 2>&1
+assert_no_file "$SB/data/applications/xfce4-terminal.desktop" "uninstall lists the other terminals again"
 assert_contains "$SB/cfg/xfce4/helpers.rc" "TerminalEmulator=xfce4-terminal" "uninstall restores the old terminal"
 assert_lacks "$SB/cfg/kitty/kitty.conf" "easylinux" "uninstall removes the include"
 assert_contains "$SB/cfg/kitty/kitty.conf" "font_size 12" "user's own kitty settings kept"
+unset EASYLINUX_SYS_APPS XDG_DATA_HOME
 
 echo "-- windows-clipboard: VS Code-family integrated terminal"
 rm -rf "$SB/cfg"; mkdir -p "$SB/cfg/xfce4" "$SB/cfg/Code - Insiders/User" "$SB/cfg/VSCodium"
@@ -67,6 +72,7 @@ assert_file "$W_BIN/windows_update_core.py" "update logic installed"
 assert_file "$W_BIN/windows-update-listener.py" "listener binary installed"
 assert_file "$W_BIN/windows-update-agent.sh" "agent binary installed"
 assert_file "$W_DESK/windows-update.desktop" "desktop entry installed"
+assert_contains "$W_DESK/windows-update.desktop" "Icon=easylinux-update" "desktop entry uses our own update icon"
 assert_file "$W_SYS/windows-update-agent.service" "systemd user service installed"
 EASYLINUX_TEST=1 EASYLINUX_BIN_DIR="$W_BIN" EASYLINUX_DESKTOP_DIR="$W_DESK" EASYLINUX_SYSTEMD_USER_DIR="$W_SYS" bash desktop/windows-update/uninstall.sh >/dev/null 2>&1
 assert_no_file "$W_BIN/windows-update-gui.py" "uninstall removes gui"
@@ -93,14 +99,18 @@ if [ "$(id -u)" -eq 0 ]; then echo "  skip --system dispatch (running as root wo
 fi
 
 echo "-- graphical admin prompt: --as-root only runs shipped scripts"
-mkdir -p "$SB/rd/sub"; cp install.sh VERSION "$SB/rd/"; printf '#!/bin/sh\necho "RAN $*"\n' > "$SB/rd/sub/ok.sh"; printf 'x\n' > "$SB/rd/plain.txt"
+mkdir -p "$SB/rd/sub" "$SB/rd/hardware/generic"; cp install.sh VERSION "$SB/rd/"; cp hardware/generic/profile.sh "$SB/rd/hardware/generic/"; cp hardware/profiles.tsv "$SB/rd/hardware/"; printf '#!/bin/sh\necho "RAN $*"\n' > "$SB/rd/sub/ok.sh"; printf 'x\n' > "$SB/rd/plain.txt"
 ar() { ES_TEST=1 bash "$SB/rd/install.sh" --as-root "$@" > "$SB/out" 2>&1; }
 ar sub/ok.sh a b; assert_contains "$SB/out" "RAN a b" "a shipped script runs, with its arguments"
 ar ../etc/passwd.sh; assert_contains "$SB/out" "Refusing" "path traversal is refused"
 ar /bin/true.sh;     assert_contains "$SB/out" "Refusing" "absolute paths are refused"
 ar plain.txt;        assert_contains "$SB/out" "Refusing" "non-script files are refused"
 ar sub/missing.sh;   assert_contains "$SB/out" "Refusing" "unknown scripts are refused"
-env -u ES_TEST bash install.sh --as-root sub/ok.sh > "$SB/out" 2>&1; assert_contains "$SB/out" "pkexec (root) only" "a normal user cannot call --as-root directly"
+if [ "$(id -u)" -eq 0 ]; then
+    echo "  skip a normal user cannot call --as-root directly (the tests run as root here)"
+else
+    env -u ES_TEST bash install.sh --as-root sub/ok.sh > "$SB/out" 2>&1; assert_contains "$SB/out" "pkexec (root) only" "a normal user cannot call --as-root directly"
+fi
 sed 's|@PREFIX@|/usr|' packaging/org.easyset.policy.in > "$SB/policy"
 assert_contains "$SB/policy" 'org.freedesktop.policykit.exec.path">/usr/bin/easyset<' "polkit action is bound to the easyset command"
 assert_contains "$SB/policy" "<allow_active>auth_admin_keep</allow_active>" "an administrator password is required (remembered briefly)"
@@ -348,7 +358,8 @@ STUB
 chmod +x "$SB/pl/xfconf-query"; export XPL="$SB/pl/xp"
 printf '#!/bin/sh\necho "  dimensions:    1280x720 pixels (339x191 millimeters)"\n' > "$SB/pl/xdpyinfo"; chmod +x "$SB/pl/xdpyinfo"
 echo 36 > "$XPL/_panels_panel-1_size"; echo 0 > "$XPL/_panels_panel-1_icon-size"; echo false > "$XPL/_panels_panel-1_position-locked"
-printf '1\n2\n4\n10\n12\n' > "$XPL/_panels_panel-1_plugin-ids"; echo pager > "$XPL/_plugins_plugin-4"; echo actions > "$XPL/_plugins_plugin-10"
+echo directorymenu > "$XPL/_plugins_plugin-5"
+printf '1\n2\n4\n5\n10\n12\n' > "$XPL/_panels_panel-1_plugin-ids"; echo pager > "$XPL/_plugins_plugin-4"; echo actions > "$XPL/_plugins_plugin-10"
 echo whiskermenu > "$XPL/_plugins_plugin-1"; printf '/* user css */\n.dim-label { color: #404040; }\n' > "$SB/pl/gtk.css"; mkdir -p "$SB/pl/conf/gtk-3.0"; cp "$SB/pl/gtk.css" "$SB/pl/conf/gtk-3.0/gtk.css"
 echo tasklist > "$XPL/_plugins_plugin-2"; echo systray > "$XPL/_plugins_plugin-6"; echo battery > "$XPL/_plugins_plugin-12"; echo weather > "$XPL/_plugins_plugin-17"
 echo /usr/share/xfce4/weather/icons/liquid > "$XPL/_plugins_plugin-17_theme-dir"
@@ -357,17 +368,15 @@ pl() { ES_TEST=1 EASYLINUX_ICONS_DIR="$SB/pl/icons" EASYLINUX_WEATHER_ICONS="$SB
 pl; pl
 assert_eq "$(cat "$XPL/_panels_panel-1_size")" 48 "roomy 48 px bar"
 assert_eq "$(cat "$XPL/_panels_panel-1_icon-size")" 32 "menu/task icons 32 px"
-assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 12 18 19 20" "the user-name (actions) and workspace switcher (pager) buttons are removed, home folder/finder/show-desktop added"
+assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 12 18" "user-name (actions), workspace switcher (pager) and home-folder buttons removed, show-desktop added"
 assert_file "$SB/pl/data/icons/easylinux/index.theme" "minimalist icon overlay generated"
 assert_eq "$(cat "$XPL/_panels_panel-1_position-locked")" true "position locked (no drag handles)"
 assert_eq "$(cat "$XPL/_panels_panel-1_position")" "p=10;x=0;y=0" "bar moved to the bottom of the screen"
-assert_eq "$(cat "$XPL/_plugins_plugin-18")" directorymenu "home-folder menu added"
-assert_eq "$(cat "$XPL/_plugins_plugin-19")" launcher "Application Finder launcher added"
-assert_eq "$(cat "$XPL/_plugins_plugin-19_items")" xfce4-appfinder.desktop "pointing at the Application Finder"
-assert_contains "$SB/pl/conf/xfce4/panel/launcher-19/xfce4-appfinder.desktop" "Exec=xfce4-appfinder" "launcher's own .desktop file written"
-assert_eq "$(cat "$XPL/_plugins_plugin-20")" showdesktop "Show Desktop button added"
-assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids" | grep -o '[0-9]*$')" 20 "Show Desktop stays at the far right"
+assert_eq "$(cat "$XPL/_plugins_plugin-18")" showdesktop "Show Desktop button added"
+assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids" | grep -o '[0-9]*$')" 18 "Show Desktop stays at the far right"
 assert_eq "$(cat "$XPL/_plugins_plugin-6_icon-size")" 22 "tray icons 22 px"
+assert_contains "$XPL/_plugins_plugin-6_hidden-items" tailscale "background apps go behind the tray arrow"
+assert_lacks "$XPL/_plugins_plugin-6_hidden-items" nm-applet "the network icon stays visible"
 assert_eq "$(cat "$XPL/_plugins_plugin-2_show-handle")" false "task-list handle off"
 assert_eq "$(cat "$XPL/_plugins_plugin-17_theme-dir")" "$SB/pl/weather/simplistic" "flat weather icons"
 assert_eq "$(cat "$XPL/_plugins_plugin-1_menu-height")" 632 "start menu fits the screen: 720 - 48 bar - 40 margin"
@@ -381,13 +390,14 @@ assert_contains "$SB/pl/conf/xfce4/panel/battery-12.rc" "display_bar=false" "bat
 assert_contains "$SB/pl/state/easylinux/panel-look-backup" "/usr/share/xfce4/weather/icons/liquid" "original weather theme saved (not overwritten by the second run)"
 pl --undo
 assert_eq "$(cat "$XPL/_panels_panel-1_icon-size")" 0 "undo restores the icon size"
-assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 4 10 12" "undo puts the user-name and workspace switcher buttons back"
+assert_eq "$(paste -sd' ' "$XPL/_panels_panel-1_plugin-ids")" "1 2 4 5 10 12" "undo puts the user-name and workspace switcher buttons back"
 assert_no_file "$SB/pl/data/icons/easylinux/index.theme" "undo removes the icon overlay"
 assert_eq "$(cat "$XPL/_plugins_plugin-17_theme-dir")" /usr/share/xfce4/weather/icons/liquid "undo restores the weather icons"
 assert_contains "$SB/pl/conf/xfce4/panel/battery-12.rc" "display_bar=true" "undo restores the battery plugin settings"
 assert_no_file "$XPL/_plugins_plugin-6_icon-size" "undo removes values that were not set before"
+assert_no_file "$XPL/_plugins_plugin-6_hidden-items" "undo shows every tray icon again"
 assert_no_file "$XPL/_panels_panel-1_position" "undo removes the position override (it wasn't set before)"
-assert_file "$XPL/_plugins_plugin-18" "undo leaves the created home-folder/finder/show-desktop plugins in place, just off the bar"
+assert_file "$XPL/_plugins_plugin-18" "undo leaves the created show-desktop plugin in place, just off the bar"
 assert_lacks "$SB/pl/conf/gtk-3.0/gtk.css" "easylinux-whisker" "undo removes the CSS blocks"
 assert_lacks "$SB/pl/conf/gtk-3.0/gtk.css" "easylinux-panel-padding" "including the padding block"
 assert_contains "$SB/pl/conf/gtk-3.0/gtk.css" ".dim-label" "and keeps the user's own CSS"
@@ -421,7 +431,20 @@ echo "-- minimalist, colourless icon set"
 MI=desktop/theme/minimal-icons.sh
 XDG_DATA_HOME="$SB/mi" bash "$MI" > "$SB/out" 2>&1
 D="$SB/mi/icons/easylinux"
-for n in scalable/battery-full-charging scalable/battery-low scalable/xfce4-battery-ok-charging status/symbolic/battery-level-50-symbolic scalable/user-home scalable/user-trash scalable/drive-harddisk scalable/drive-removable-media; do assert_file "$D/$n.svg" "icon $n"; done
+# the installer and the enforce timer can overlap: both runs must finish and leave a whole theme
+one="$(find "$D" -name '*.svg' | wc -l)"
+rm -rf "$SB/mi"
+XDG_DATA_HOME="$SB/mi" bash "$MI" > "$SB/par1" 2>&1 & p1=$!
+XDG_DATA_HOME="$SB/mi" bash "$MI" > "$SB/par2" 2>&1 & p2=$!
+r1=0; wait "$p1" || r1=$?; r2=0; wait "$p2" || r2=$?
+assert_eq "$r1 $r2" "0 0" "two icon builds at once both succeed"
+assert_eq "$(find "$D" -name '*.svg' | wc -l)" "$one" "and the icon set is complete"
+assert_eq "$(find "$SB/mi/icons" -maxdepth 1 -name '*.new' -o -maxdepth 1 -name '*.old' | wc -l)" 0 "no half-built theme is left behind"
+par="$(for _ in 1 2 3 4 5 6 7 8; do XDG_CONFIG_HOME="$SB/parconf" XDG_DATA_HOME="$SB/mi" ES_NO_RESTART=1 sh desktop/theme/easylinux-theme refresh 2>&1 & done; wait)"
+case "$par" in *"cannot stat"*) bad "theme refreshes at once do not take each other's files" ;; *) ok "theme refreshes at once do not take each other's files" ;; esac
+assert_eq "$(grep -c EASYSET_ACCENT_BEGIN "$SB/parconf/gtk-3.0/gtk.css")" 1 "and the accent is written once"
+for n in scalable/battery-full-charging scalable/battery-low scalable/xfce4-battery-ok-charging status/symbolic/battery-level-50-symbolic scalable/user-home scalable/user-trash scalable/drive-harddisk scalable/drive-removable-media scalable/easylinux-update; do assert_file "$D/$n.svg" "icon $n"; done
+for n in mintreport mintupdate mintupdate-updates-available mintupdate-up-to-date mintupdate-checking mintupdate-installing mintupdate-error mintupdate-type-kernel; do assert_file "$D/scalable/$n-symbolic.svg" "symbolic $n"; done
 assert_contains "$D/index.theme" "Inherits=elementary,hicolor" "overlay inherits the main icon theme (only adds icons)"
 python3 -I -c "
 import glob, sys, xml.etree.ElementTree as ET

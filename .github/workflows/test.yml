@@ -15,3 +15,22 @@ jobs:
       - name: shellcheck (advisory)
         continue-on-error: true
         run: git ls-files '*.sh' | xargs shellcheck -S warning
+
+  # The same tests inside other distributions. They show where the scripts assume Ubuntu.
+  # Advisory for now: a failing leg does not fail the build, but it is listed in the run.
+  distros:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'ubuntu:rolling', 'debian:stable', 'debian:testing']
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install git and test dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y git make sudo grub-common python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: make test

@@ -58,6 +58,8 @@ if install_kitty && command -v kitty >/dev/null 2>&1; then
         fi
         echo "[✓] XFCE default terminal (Ctrl+Alt+T) = kitty"
     fi
+    # kitty is the only terminal in the menus, so Ctrl+C / Ctrl+V behave the same everywhere
+    bash "$SCRIPT_DIR/other-terminals.sh" hide || true
     echo "=== Done! Open a NEW terminal: select text + Ctrl+C copies, no selection + Ctrl+C interrupts, Ctrl+V pastes. ==="
 else
     echo "[!] kitty missing: default terminal left unchanged (config is ready; re-run after installing kitty)."

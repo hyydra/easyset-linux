@@ -20,7 +20,7 @@ setup() {   # $1 = yes: drop-in dir exists
     rm -rf "$SB/dropin" "$SB/bk" "$SB/st"; [ "$1" = yes ] && mkdir "$SB/dropin"
     printf 'set timeout=0\nmenuentry "Ubuntu" { echo hi }\nmenuentry "Ubuntu old kernel" { echo hi }\n' > "$ES_GRUB_CFG"
 }
-run() { bash -c "source $LIB; es_begin $1; es_arm" >"$SB/out" 2>&1; }
+run() { bash -c "source \"\$1\"; es_begin \"\$2\"; es_arm" -- "$LIB" "$1" >"$SB/out" 2>&1; }
 
 echo "-- hidden menu + endless recordfail is hardened (drop-in)"
 setup yes; run A

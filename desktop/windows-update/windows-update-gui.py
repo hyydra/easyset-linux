@@ -34,6 +34,7 @@ button.btn-action:focus { outline: 3px solid #7dd3fc; outline-offset: 2px; }
 class UpdateWindow(Gtk.Window):
     def __init__(self, fullscreen=False, automatic=False, then_sleep=False):
         super().__init__(title="Windows Update")
+        self.set_icon_name("easylinux-update")
         self.set_default_size(720, 480)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.then_sleep = then_sleep

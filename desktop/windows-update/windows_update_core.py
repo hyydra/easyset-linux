@@ -63,7 +63,7 @@ def log(message):
 
 def notify(title, message, urgency="normal"):
     try:
-        subprocess.run(["notify-send", "--app-name=Windows Update", "--icon=system-software-update",
+        subprocess.run(["notify-send", "--app-name=Windows Update", "--icon=easylinux-update",
                         f"--urgency={urgency}", title, message],
                        check=False, stderr=subprocess.DEVNULL)
     except OSError:

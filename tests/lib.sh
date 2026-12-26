@@ -17,7 +17,11 @@ sandbox() {
     SB="$(mktemp -d)"
     trap 'rm -rf "$SB"' EXIT
     export ES_TEST=1 ES_NO_GRUB=1 ES_BACKUP_DIR="$SB/bk" ES_STATE_DIR="$SB/st"
-    mkdir -p "$SB/etc" "$SB/bin"
+    # the user's own home, settings daemon and screen are out of reach as well
+    export HOME="$SB/userhome" XDG_RUNTIME_DIR="$SB/run" DBUS_SESSION_BUS_ADDRESS="unix:path=$SB/no-bus"
+    unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME DISPLAY WAYLAND_DISPLAY
+    mkdir -p "$SB/etc" "$SB/bin" "$HOME"
+    mkdir -m 700 -p "$XDG_RUNTIME_DIR"
 }
 
 finish() {

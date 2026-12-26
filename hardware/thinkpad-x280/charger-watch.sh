@@ -49,7 +49,8 @@ run() {
     local prev="" cur now last_snap=0 flips=() kept t
     while :; do
         cur="$(rd "$SYS/class/power_supply/AC/online")"
-        now="${EPOCHREALTIME%.*}"
+        # EPOCHREALTIME uses a comma in some locales (e.g. hu_HU); keep only whole seconds.
+        now="${EPOCHREALTIME%%[.,]*}"
         if [ -n "$prev" ] && [ "$cur" != "$prev" ]; then flips+=("$now"); fi
         prev="$cur"
         kept=()

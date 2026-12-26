@@ -31,11 +31,9 @@ gset org.gnome.TextEditor spellcheck false
 gset org.gnome.gedit.preferences.editor spellcheck false
 
 # Geany (config file, no gsettings) - only touch if config exists
-for f in "${XDG_CONFIG_HOME:-$HOME/.config}/geany/geany.conf"; do
-  [ -f "$f" ] || continue
-  if grep -q '^pref_editor_spell_check=' "$f"; then
-    sed -i 's/^pref_editor_spell_check=.*/pref_editor_spell_check=false/' "$f"
-  fi
-done
+f="${XDG_CONFIG_HOME:-$HOME/.config}/geany/geany.conf"
+if grep -qs '^pref_editor_spell_check=' "$f"; then
+  sed -i 's/^pref_editor_spell_check=.*/pref_editor_spell_check=false/' "$f"
+fi
 
 echo "[✓] Spellcheck disabled where supported (app-specific GTK/desktop apps)"

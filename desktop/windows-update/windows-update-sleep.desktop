@@ -4,6 +4,6 @@ Type=Application
 Name=Update and Sleep
 Comment=Install system updates, then put the computer to sleep
 Exec=%h/.local/bin/windows-update-agent.sh --sleep-and-update
-Icon=system-software-update
+Icon=easylinux-update
 Terminal=false
 Categories=System;

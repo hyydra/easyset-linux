@@ -1,0 +1,9 @@
+# ShellCheck settings for the advisory CI run (.github/workflows/test.yml).
+# Based on the .shellcheckrc of T-Green-hub/ubuntu-bootstrap (MIT), see CREDITS.md.
+
+# SC1090 / SC1091: sourced files are not followed (paths are built at run time)
+disable=SC1090
+disable=SC1091
+
+# SC2034: variables that look unused are read by other scripts or by sourced libraries
+disable=SC2034

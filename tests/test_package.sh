@@ -4,6 +4,10 @@ command -v dpkg-deb >/dev/null || { echo "  skip (dpkg-deb not installed)"; exit
 sandbox
 cd "$TEST_ROOT" || exit 1
 VERSION="$(cat VERSION)"; DEB="dist/easyset_${VERSION}_all.deb"
+# a leftover Python cache in the source tree (the other tests create some) must not be packaged
+PYC="desktop/theme/__pycache__/package-test-$$.pyc"
+trap 'rm -f "$TEST_ROOT/$PYC"; rmdir "$TEST_ROOT/${PYC%/*}" 2>/dev/null; rm -rf "$SB"' EXIT
+mkdir -p "${PYC%/*}"; : > "$PYC"
 make deb >/dev/null 2>&1
 assert_file "$DEB" "make deb builds the package"
 dpkg-deb -I "$DEB" > "$SB/info"
@@ -23,6 +27,7 @@ assert_file "$SB/root/etc/lightdm/lightdm.conf.d/90-easyset.conf" "LightDM defau
 assert_contains "$SB/root/etc/lightdm/lightdm.conf.d/90-easyset.conf" "user-session=easyset" "LightDM default session is easyset"
 assert_file "$SB/root/etc/xdg/autostart/easyset-user.desktop" "per-user autostart shipped"
 assert_contains "$SB/root/etc/xdg/autostart/easyset-user.desktop" "OnlyShowIn=Easyset;" "per-user autostart only runs in Easyset session"
+assert_eq "$(find "$SB/root" -name __pycache__ -o -name '*.pyc' | wc -l | tr -d ' ')" 0 "no Python cache files shipped"
 assert_eq "$(find "$SB/root" -type d ! -perm 755 | wc -l | tr -d ' ')" 0 "all directories are 0755"
 assert_eq "$("$SB/root/usr/bin/easyset" --version)" "$VERSION" "installed command runs from the extracted package"
 SH="$(command -v dash || command -v sh)"; "$SH" -n "$SB/ctl/postinst"; assert_eq "$?" 0 "postinst syntax"

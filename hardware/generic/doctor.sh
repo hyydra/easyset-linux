@@ -48,7 +48,8 @@ if [ -n "$bat" ]; then
 else note "no battery (desktop?)"; fi
 ac="$(cat /sys/class/power_supply/AC*/online /sys/class/power_supply/ADP*/online 2>/dev/null | head -1)"; echo "  AC adapter online: ${ac:-n/a}"
 echo "  sleep states: $(cat /sys/power/state 2>/dev/null)   mem_sleep: $(cat /sys/power/mem_sleep 2>/dev/null)"
-for b in /sys/bus/thunderbolt/devices/0-0/nvm_version; do [ -r "$b" ] && ok "Thunderbolt NVM $(cat "$b")"; done
+b=/sys/bus/thunderbolt/devices/0-0/nvm_version
+if [ -r "$b" ]; then ok "Thunderbolt NVM $(cat "$b")"; fi
 
 echo "== Graphics and network"
 command -v lspci >/dev/null 2>&1 && lspci 2>/dev/null | grep -iE "vga|3d|display" | sed 's/^/  GPU: /' | cut -c1-110

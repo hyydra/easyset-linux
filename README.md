@@ -16,6 +16,18 @@ Take a fresh Linux install and make it behave the way you expect, in one command
 4. Honest output: what was changed, what was skipped, what was not tested.
 5. Verified sources only: packages come from the distribution's official, signed archive (or Lenovo's firmware via LVFS); no third-party snaps, PPAs or downloads.
 
+## Supported systems
+
+| System | State |
+| --- | --- |
+| Ubuntu (and derivatives such as Mint) with XFCE, GRUB, systemd | **Supported.** Developed and used daily on a ThinkPad X280 (Ubuntu 26.04). |
+| Debian with XFCE, GRUB, systemd | **Expected to work**, tested only by the sandboxed tests in CI (Debian stable and testing). |
+| Other distributions (Fedora, Arch, ...), other boot loaders (systemd-boot), other init systems | **Untested.** The system modules skip what they do not recognise; use `easyset --dry-run --all` first. |
+| Wayland sessions | **Untested.** Several desktop modules assume X11. |
+| Hardware | Model-specific fixes exist for the **ThinkPad X280** only and run only there. Everything else is detected by capability (for example the charge limit needs the `charge_control_*` thresholds) and skipped when missing. |
+
+The CI runs the sandboxed tests inside Ubuntu 24.04, Ubuntu rolling, Debian stable and Debian testing (advisory legs). That checks the scripts, not real hardware: nothing here replaces trying it on the machine, so read `easyset --doctor` and the `--dry-run` output first. Working on your laptop? Open a [hardware report](https://github.com/hyydra/easyset-linux/issues/new?template=hardware-report.md) with the `easyset --doctor` output so it can be listed here. Machines are matched in `hardware/profiles.tsv` (DMI field, regular expression, status `verified`, `reported` or `untested`): a new model is one row, not new code.
+
 ## XFCE is the base
 
 easyset linux is built on top of **XFCE**: the look (theme, icons, panel, desktop layout) and the settings are XFCE-based, and the hardware and safety layers work on any Linux. On a machine without XFCE, `sudo easyset --xfce` installs it from the distribution's official archive (also part of `--system`), then `easyset --user` applies the look. `easyset --doctor` shows what a machine has before anything is changed. Hardware/system modules detect the machine and skip what does not apply.
@@ -47,8 +59,11 @@ easyset linux is built on top of **XFCE**: the look (theme, icons, panel, deskto
 - Why elementary and not Papirus: with Papirus, Ubuntu's `snapd-desktop-integration` keeps offering to install it as a snap for snap apps, and that snap comes from an unverified third-party publisher. elementary (like Yaru) is already provided to snaps by Canonical's `gtk-common-themes`, so nothing prompts.
 - `easylinux-theme light|dark|toggle` picks one by hand and keeps it; `easylinux-theme auto` goes back to the schedule.
 - **Panel look** (`desktop/theme/panel-look.sh`, part of `--theme`): roomy 48 px bar with 32 px menu and task icons, 22 px status-tray icons and padded buttons (bigger click targets), a wide `Start` menu button (icon plus the word, easy to hit), a spacious start menu (screen-sized, no dark outline), no dotted drag-handle marks (position locked), flat "simplistic" weather icons, a battery icon next to the percentage instead of the bar, and modern Wi-Fi signal icons from the icon theme (`nm-applet --indicator` plus `nm-signal-icons.sh`). The show-desktop button is kept at the far right edge. `desktop/theme/panel-look.sh --undo` restores the previous values.
+- **Taskbar items stay put** (`desktop/theme/panel-guard.py`, part of `--theme`): XFCE's own "Remove" (right-click on a panel item) no longer takes anything off for good, the item is back in about two seconds with its settings. Pinned apps go with "Unpin from taskbar" in the Start menu, open apps by closing them. Adding, moving and configuring items works as before. To remove something by hand: `systemctl --user stop easylinux-panel-guard`, remove it, then `systemctl --user start easylinux-panel-guard`.
 - **Start menu (Win11-style)** (`desktop/theme/start-menu/`, part of `--theme`): a small Python3/GTK3 Start menu (no extra app descriptions): search, pinned app grid, recommended/recent grid, and power actions at the bottom. It installs a panel launcher next to the existing menu button and works on any XFCE panel layout (skips cleanly if XFCE/python3-gi is missing). Config: `~/.config/easylinux/start-menu.json` (`pinned`, `recent`).
 - **Minimalist, colourless icon set** (`desktop/theme/minimal-icons.sh`, generated, part of `panel-look.sh`): flat grey battery icons (level bar, a bolt while charging; for xfce4-battery-plugin, upower and GTK status icons) and the desktop icons the theme provides (home, folder, file system, removable drive, trash). It is a small user icon theme `easylinux` that inherits elementary and adds only these icons. The panel's user-name menu button (log out / lock) is removed, since the Start menu has those buttons.
+- **One window look** (`desktop/theme/make-xfwm4-theme.py`, built with the icons): a window frame theme `easylinux` / `easylinux-dark` (the Yaru frame with the same line glyphs as the icon set for minimize, maximize and close; close turns red on hover), the same button order everywhere (minimize, maximize, close on the right, in xfwm4 and in GTK headerbars) and `window-*-symbolic` line icons for apps that draw their own title bar.
+- **Windows-like taskbar**: app buttons with their names on the left; tray, clock, battery and weather on the right; other background apps behind the tray arrow. Apps that ship their own logo keep it; folders, tray and status icons stay monochrome. Optional: `desktop/theme/docklike-taskbar.sh` swaps the list for icons only (no names) that you can right-click to pin, using the official `xfce4-docklike-plugin`; the running-app lines take your accent colour (`--undo` restores the list).
 - **Desktop layout** (`desktop/theme/desktop-layout.sh`, part of `--theme`): desktop icons in columns at the far right edge, no "Arrange Icons: are you sure?" prompt, a single workspace and the same desktop on every workspace. `desktop-layout.sh --undo` restores the previous values.
 - The previous values are saved once; `desktop/theme/uninstall.sh` restores them and removes the timer.
 
@@ -117,6 +132,18 @@ Distro-, init- and bootloader-independent. Every script that changes system file
 make test        # runs tests/run.sh: rollback, GRUB hardening, boot guard, modules, .deb build
 ```
 The tests run fully sandboxed (temp dirs, stubbed `sudo`, fake `grub-mkconfig`); they never touch the real `/etc`, GRUB or packages. They also run on every push (GitHub Actions) and gate every release. What they cannot cover: real boots, real GRUB, real hardware, non-Ubuntu distros.
+
+## Preview before you change anything
+
+`easyset --dry-run --system` (also `--user` and `--all`) only lists the module steps it would run and changes nothing. `EASYLINUX_HARDWARE=thinkpad-x280` or `=generic` forces the hardware profile, to see what another machine would get. Both ideas come from [ubuntu-bootstrap](https://github.com/T-Green-hub/ubuntu-bootstrap), see [CREDITS.md](CREDITS.md).
+
+## Battery charge limit (ThinkPad)
+
+`easyset --charge-limit 80` stops charging at 80% (and starts again below 75%) to wear the battery less; `easyset --charge-limit status` shows the thresholds, `easyset --charge-limit off` removes the limit. The limit is applied again at every boot. It is opt-in and not part of `--system`. The idea comes from the charge limit setting of KDE Plasma and GNOME, see [CREDITS.md](CREDITS.md).
+
+## Automatic updates
+
+`easyset --auto-updates` (opt-in, not part of `--system`) installs `unattended-upgrades` and lets it update the Ubuntu archive **and every third-party apt repository that is configured at that moment** (Chrome, Tailscale, vendor repositories such as Claude Desktop's), without ever rebooting by itself, and adds a daily timer that updates the user's Flatpak apps. Snaps already refresh themselves. Auto-updating a third-party repository is a trust decision, so re-run it after you add a new repository and remove `/etc/apt/apt.conf.d/51easylinux-auto-updates` to stop (`desktop/auto-updates/install.sh --undo` removes the Flatpak timer).
 
 ## Free icon set
 
@@ -230,3 +257,7 @@ You can run individual modules directly via command-line flags:
 # Undo the last system change (snapshot restore)
 ./install.sh --rollback
 ```
+
+## License
+
+easylinux is free software under the [GNU General Public License v3.0](LICENSE). Ideas and small files taken from other projects are listed in [CREDITS.md](CREDITS.md).
