@@ -202,4 +202,24 @@ while IFS='|' read -r status msg; do
 done < "$SB/out"
 assert_contains "$SB/out" "OK|deleted file automatically vanishes from Recent" "all python assertions ran"
 
+echo "-- the installer replaces a running menu, but the background timer leaves it alone"
+# stand-ins: no real panel, Python or menu is touched
+printf '#!/bin/sh\nexit 0\n' > "$SB/bin/xfconf-query"; cp "$SB/bin/xfconf-query" "$SB/bin/xfce4-panel"
+printf '#!/bin/sh\ncase "$*" in *--daemon*) echo started >> "%s/daemon" ;; esac\n' "$SB" > "$SB/bin/python3"
+chmod +x "$SB/bin/xfconf-query" "$SB/bin/xfce4-panel" "$SB/bin/python3"
+install_menu() { env -u ES_TEST DISPLAY=:99 PATH="$SB/bin:$PATH" "$@" bash "$TEST_ROOT/desktop/theme/start-menu/install.sh" >/dev/null 2>&1; }
+bash -c 'exec -a easylinux-start-menu sleep 60' & MENU=$!
+trap 'kill "$MENU" 2>/dev/null; rm -rf "$SB"' EXIT
+echo "$MENU" > "$XDG_RUNTIME_DIR/easylinux-start-menu.pid"
+for _ in $(seq 50); do grep -aq easylinux-start-menu "/proc/$MENU/cmdline" && break; sleep 0.1; done
+: > "$SB/daemon"
+install_menu ES_NO_RESTART=1; assert_eq "$?" 0 "timer run succeeds"
+sleep 1   # a wrongly started menu would show up by now
+if kill -0 "$MENU" 2>/dev/null; then ok "timer run keeps the running menu"; else bad "timer run keeps the running menu"; fi
+assert_eq "$(wc -l < "$SB/daemon" | tr -d ' ')" 0 "timer run starts no menu (systemd would stop it with the service)"
+install_menu; assert_eq "$?" 0 "normal install succeeds"
+for _ in $(seq 50); do [ -s "$SB/daemon" ] && break; sleep 0.1; done
+if kill -0 "$MENU" 2>/dev/null; then bad "normal install stops the old menu"; else ok "normal install stops the old menu"; fi
+assert_eq "$(wc -l < "$SB/daemon" | tr -d ' ')" 1 "normal install starts the resident menu"
+
 finish

@@ -10,7 +10,7 @@ cat > "$SB/bin/grub-mkconfig" << 'EOF2'
 #!/bin/bash
 [ "${FAKE_MKCONFIG_FAIL:-}" = 1 ] && exit 1
 ( set +eu; . "$ES_GRUB_DEFAULT" >/dev/null 2>&1; for f in "$ES_GRUB_DROPIN_DIR"/*.cfg; do [ -f "$f" ] && . "$f"; done
-  { echo "set timeout=${GRUB_TIMEOUT:-5}"; echo "set style=${GRUB_TIMEOUT_STYLE:-menu}"; echo "set rf=${GRUB_RECORDFAIL_TIMEOUT:--1}"
+  { echo "set timeout=${GRUB_TIMEOUT:-5}"; echo "set style=${GRUB_TIMEOUT_STYLE:-menu}"; echo "set rf=${GRUB_RECORDFAIL_TIMEOUT:--1}"; echo "set gfx=${GRUB_GFXMODE:-auto}"
     echo 'menuentry "Ubuntu" { echo hi }'; echo 'menuentry "Ubuntu old kernel" { echo hi }'; } > "$2" )
 EOF2
 chmod +x "$SB/bin/grub-mkconfig"; export PATH="$SB/bin:$PATH"
@@ -44,8 +44,16 @@ assert_contains "$ES_GRUB_CFG" "set timeout=0" "grub.cfg unchanged"
 assert_eq "$(ls "$SB/dropin" | wc -l | tr -d ' ')" 0 "drop-in reverted"
 assert_eq "$(ls "$SB/boot" | grep -c easylinux)" 0 "no temp file left behind"
 
+echo "-- unset gfxmode (native resolution) gets a readable one, with fallbacks"
+setup yes; run G
+assert_contains "$ES_GRUB_CFG" "set gfx=1280x720,1024x768,auto" "GRUB resolution lowered with fallbacks"
+
+echo "-- a gfxmode the user chose is kept"
+setup yes; printf 'GRUB_GFXMODE=1920x1080\n' >> "$ES_GRUB_DEFAULT"; run H
+assert_contains "$ES_GRUB_CFG" "set gfx=1920x1080" "user's own gfxmode is not overridden"
+
 echo "-- already safe: no change"
-setup yes; printf 'GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\nGRUB_RECORDFAIL_TIMEOUT=5\n' > "$SB/dropin/10.cfg"; run D
+setup yes; printf 'GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\nGRUB_RECORDFAIL_TIMEOUT=5\nGRUB_GFXMODE=1024x768\n' > "$SB/dropin/10.cfg"; run D
 assert_contains "$SB/out" "already safe" "reports GRUB already safe"
 assert_contains "$ES_GRUB_CFG" "set timeout=0" "grub.cfg not regenerated"
 finish

@@ -181,14 +181,17 @@ es_fs_snapshot() {
 # Ubuntu/Debian GRUB, after one failed boot, shows the menu and waits FOREVER
 # (GRUB_RECORDFAIL_TIMEOUT=-1), and a hidden menu (TIMEOUT=0) hides the older
 # kernels. Make sure the menu is visible, times out, and never waits forever.
-es_grub_effective() {   # prints "STYLE TIMEOUT RECORDFAIL" as GRUB would see them
+# It also gets a readable resolution: with "auto" GRUB uses the panel's native mode, which on a
+# 2560x1440 / 4K / Retina screen draws its fixed-size font unreadably small. A lower mode (with
+# fallbacks, so firmware that does not offer it still boots) makes the same font 2x larger.
+es_grub_effective() {   # prints "STYLE TIMEOUT RECORDFAIL GFXMODE" as GRUB would see them
     (
         set +eu
-        GRUB_TIMEOUT_STYLE=""; GRUB_TIMEOUT=""; GRUB_RECORDFAIL_TIMEOUT=""
+        GRUB_TIMEOUT_STYLE=""; GRUB_TIMEOUT=""; GRUB_RECORDFAIL_TIMEOUT=""; GRUB_GFXMODE=""
         # shellcheck disable=SC1090
         . "$ES_GRUB_DEFAULT" >/dev/null 2>&1
         for f in "$ES_GRUB_DROPIN_DIR"/*.cfg; do [ -f "$f" ] && . "$f" >/dev/null 2>&1; done
-        echo "${GRUB_TIMEOUT_STYLE:-menu} ${GRUB_TIMEOUT:-5} ${GRUB_RECORDFAIL_TIMEOUT:--1}"
+        echo "${GRUB_TIMEOUT_STYLE:-menu} ${GRUB_TIMEOUT:-5} ${GRUB_RECORDFAIL_TIMEOUT:--1} ${GRUB_GFXMODE:--}"
     )
 }
 
@@ -204,14 +207,18 @@ es_grub_set_key() {     # edit /etc/default/grub in place
 es_grub_safety() {
     [ -z "${ES_NO_GRUB:-}" ] || return 0     # test knob: never touch GRUB
     [ "$ES_BOOTLOADER" = grub ] || return 0
-    local style timeout rf want_style want_timeout want_rf
-    read -r style timeout rf <<< "$(es_grub_effective)"
-    want_style="$style"; want_timeout="$timeout"; want_rf="$rf"
+    local style timeout rf gfx want_style want_timeout want_rf want_gfx
+    read -r style timeout rf gfx <<< "$(es_grub_effective)"
+    want_style="$style"; want_timeout="$timeout"; want_rf="$rf"; want_gfx="$gfx"
     case "$style" in menu|countdown) ;; *) want_style=menu ;; esac
     case "$timeout" in ''|*[!0-9]*|0) want_timeout="${ES_GRUB_TIMEOUT:-3}" ;; esac
     case "$rf" in ''|*[!0-9]*|0) want_rf="${ES_GRUB_RECORDFAIL_TIMEOUT:-5}" ;; esac
-    if [ "$want_style" = "$style" ] && [ "$want_timeout" = "$timeout" ] && [ "$want_rf" = "$rf" ]; then
-        es_say "GRUB already safe (menu=$style timeout=${timeout}s recordfail=${rf}s)."
+    # unset or "auto" = the panel's native mode (tiny text on high-resolution screens); a mode the
+    # user chose themselves is left alone
+    case "$gfx" in -|auto) want_gfx="${ES_GRUB_GFXMODE:-1280x720,1024x768,auto}" ;; esac
+    if [ "$want_style" = "$style" ] && [ "$want_timeout" = "$timeout" ] && [ "$want_rf" = "$rf" ] \
+       && [ "$want_gfx" = "$gfx" ]; then
+        es_say "GRUB already safe (menu=$style timeout=${timeout}s recordfail=${rf}s gfxmode=$gfx)."
         return 0
     fi
     if [ -z "$ES_GRUB_CHECK" ]; then
@@ -223,13 +230,14 @@ es_grub_safety() {
     es_backup "$ES_GRUB_CFG"
     if [ -d "$ES_GRUB_DROPIN_DIR" ]; then
         es_backup "$dropin"; touched="$dropin"
-        printf '# easylinux: never get stuck at the GRUB menu\nGRUB_TIMEOUT_STYLE=%s\nGRUB_TIMEOUT=%s\nGRUB_RECORDFAIL_TIMEOUT=%s\n' \
-            "$want_style" "$want_timeout" "$want_rf" > "$dropin"
+        printf '# easylinux: never get stuck at the GRUB menu, and keep its text readable\nGRUB_TIMEOUT_STYLE=%s\nGRUB_TIMEOUT=%s\nGRUB_RECORDFAIL_TIMEOUT=%s\nGRUB_GFXMODE=%s\n' \
+            "$want_style" "$want_timeout" "$want_rf" "$want_gfx" > "$dropin"
     else
         es_backup "$ES_GRUB_DEFAULT"; touched="$ES_GRUB_DEFAULT"
         es_grub_set_key GRUB_TIMEOUT_STYLE "$want_style"
         es_grub_set_key GRUB_TIMEOUT "$want_timeout"
         es_grub_set_key GRUB_RECORDFAIL_TIMEOUT "$want_rf"
+        es_grub_set_key GRUB_GFXMODE "$want_gfx"
     fi
 
     # Generate to a temp file, validate, and only then swap it in.
@@ -242,7 +250,7 @@ es_grub_safety() {
         if [ "$new_n" -ge 1 ] && [ "$((new_n * 2))" -ge "$old_n" ]; then
             chmod --reference="$ES_GRUB_CFG" "$tmp" 2>/dev/null || true
             mv -f "$tmp" "$ES_GRUB_CFG"
-            es_say "GRUB hardened: menu=$want_style timeout=${want_timeout}s recordfail=${want_rf}s ($new_n entries)."
+            es_say "GRUB hardened: menu=$want_style timeout=${want_timeout}s recordfail=${want_rf}s gfxmode=$want_gfx ($new_n entries)."
             return 0
         fi
     fi
