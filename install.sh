@@ -63,6 +63,7 @@ apply_user() {
         step "Panel look" bash "$ROOT_DIR/desktop/theme/panel-look.sh"
         step "Desktop layout" bash "$ROOT_DIR/desktop/theme/desktop-layout.sh"
         step "Start menu (Win11-style)" bash "$ROOT_DIR/desktop/theme/start-menu/install.sh"
+        step "easylinux update check" bash "$ROOT_DIR/desktop/update/install.sh"
     fi
     if is_thinkpad_x280; then
         step "ThinkPad X280 Thunderbolt firmware check" bash "$ROOT_DIR/hardware/thinkpad-x280/check-thunderbolt-firmware.sh" --notify
@@ -221,6 +222,9 @@ else
         --start-menu)
             bash "$ROOT_DIR/desktop/theme/start-menu/install.sh"
             ;;
+        --updater)
+            bash "$ROOT_DIR/desktop/update/install.sh"
+            ;;
         --all)
             install_all
             ;;
@@ -276,7 +280,7 @@ else
             as_root bash "$ROOT_DIR/safety/easylinux-rollback.sh" "$@"
             ;;
         *)
-            echo "Usage: ${PROG##*/} [--dry-run] [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --charge-limit status|50-100|off | --auto-updates | --tbt-update | --me-check | --me-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
+            echo "Usage: ${PROG##*/} [--dry-run] [--user | --system | --boot | --version | --panel | --thinkpad | --touchpad | --keyboard | --clipboard | --kbd-backlight | --kbd-backlight-boot | --suspend-keys | --keyring | --windows-update | --theme | --start-menu | --updater | --tbt-check | --doctor | --xfce | --clean-xfce [--yes|--undo [backup]] | --charge-limit status|50-100|off | --auto-updates | --tbt-update | --me-check | --me-update | --scroll natural|traditional|toggle | --all | --rollback [--list|snapshot]]"
             exit 1
             ;;
     esac

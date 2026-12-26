@@ -87,6 +87,11 @@ easyset linux is built on top of **XFCE**: the look (theme, icons, panel, deskto
 - Uses the administrator prompt (`pkexec`), never passwordless `sudo`. It never removes packages to update, and it cannot roll packages back.
 - Installed via `easyset --windows-update` or from `desktop/windows-update/install.sh`.
 
+#### Update notifications for easyset itself (`desktop/update`)
+- Part of `easyset --user` (or `easyset --updater` alone): a daily user timer looks for a newer GitHub release and shows a notification, once per version.
+- It **never installs on its own**: only *Update now* in the notification or `easylinux-update apply` does, through the signed apt repo (`pkexec apt-get install --only-upgrade easyset`) or, for a git clone, `git pull --ff-only` + `install.sh --user`.
+- `easylinux-update status` shows the installed and the latest version. To turn the check off, put `{"check_easylinux_updates": false}` in `~/.config/easylinux/settings.json` (under `~/.easyset/config` in the Easyset session).
+
 ### 2. Hardware Tweaks (`hardware/`)
 
 #### ThinkPad X280 System & Driver Fixes (`hardware/thinkpad-x280`)
