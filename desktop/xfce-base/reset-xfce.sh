@@ -20,6 +20,7 @@ DOCKS="plank cairo-dock docky latte-dock"
 # first-run backups of the other modules: they describe the desktop before the reset
 MODULE_STATE="applied theme-backup panel-look-backup desktop-layout-backup"
 WATCHDOG=xfce4-panel-watchdog.service
+GUARD=easylinux-panel-guard.service   # puts removed panel items back, so it must not run meanwhile
 
 die() { echo "[-] $*" >&2; exit 1; }
 live() { [ -z "${ES_TEST:-}" ]; }
@@ -34,11 +35,14 @@ stop_dock() {
     pkill -KILL -u "$(id -u)" -x "$1" || true
 }
 
-watchdog_was_on=0
+watchdog_was_on=0; guard_was_on=0
 stop_panel() {
     live || return 0
     if systemctl --user is-active --quiet "$WATCHDOG" 2>/dev/null; then
         watchdog_was_on=1; systemctl --user stop "$WATCHDOG"
+    fi
+    if systemctl --user is-active --quiet "$GUARD" 2>/dev/null; then
+        guard_was_on=1; systemctl --user stop "$GUARD"
     fi
     xfce4-panel -q >/dev/null 2>&1 || true
     local i
@@ -52,6 +56,7 @@ start_panel() {
         (XFCE_PANEL_MIGRATE_DEFAULT=1 setsid xfce4-panel >/dev/null 2>&1 < /dev/null &)
     fi
     if [ "$watchdog_was_on" = 1 ]; then sleep 3; systemctl --user start "$WATCHDOG" || true; fi
+    if [ "$guard_was_on" = 1 ]; then systemctl --user start "$GUARD" || true; fi
 }
 
 [ "$(id -u)" -ne 0 ] || [ -n "${ES_TEST:-}" ] || die "Run this as your normal user, not as root."
@@ -84,6 +89,7 @@ undo() {
     if [ -d "$from/sessions" ]; then mkdir -p "$SESSIONS"; cp -a "$from/sessions/." "$SESSIONS/"; fi
     if [ -d "$from/autostart" ]; then mkdir -p "$CONFIG/autostart"; cp -a "$from/autostart/." "$CONFIG/autostart/"; fi
     if [ -d "$from/state" ]; then cp -a "$from/state/." "$STATE/"; fi
+    if live && [ -f "$CONFIG/systemd/user/$GUARD" ]; then systemctl --user enable "$GUARD" >/dev/null 2>&1 || true; fi
     echo "[✓] Restored. Log out and back in now, so that every part of XFCE reads the old settings."
 }
 
@@ -137,6 +143,8 @@ reset() {
         for name in $DOCKS; do stop_dock "$name"; done
     fi
 
+    # a clean XFCE lets items be removed again; easyset --user turns the guard back on
+    if live; then systemctl --user disable "$GUARD" >/dev/null 2>&1 || true; guard_was_on=0; fi
     start_panel
     trap - EXIT
     if live; then

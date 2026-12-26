@@ -7,8 +7,9 @@ UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 if [ -z "${ES_TEST:-}" ]; then
     systemctl --user disable --now easylinux-theme.timer >/dev/null 2>&1 || true
     systemctl --user disable --now easylinux-enforce.timer >/dev/null 2>&1 || true
+    systemctl --user disable --now easylinux-panel-guard.service >/dev/null 2>&1 || true
 fi
-rm -f "$UNITS/easylinux-theme.timer" "$UNITS/easylinux-theme.service"       "$UNITS/easylinux-enforce.timer" "$UNITS/easylinux-enforce.service"       "$HOME/.local/bin/easylinux-theme" "$HOME/.local/bin/easylinux-enforce"
+rm -f "$UNITS/easylinux-theme.timer" "$UNITS/easylinux-theme.service"       "$UNITS/easylinux-enforce.timer" "$UNITS/easylinux-enforce.service" "$UNITS/easylinux-panel-guard.service"       "$HOME/.local/bin/easylinux-theme" "$HOME/.local/bin/easylinux-enforce"
 rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/easylinux/theme.conf"
 # remove managed accent CSS block (keep user CSS)
 for f in "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/gtk.css" "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css"; do

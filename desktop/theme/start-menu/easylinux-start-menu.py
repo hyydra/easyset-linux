@@ -1017,7 +1017,16 @@ def _reload_panel():
         pass
 
 
+def _allow_panel_change():
+    """Tell panel-guard.py that this change is ours, so that it does not put the item back."""
+    try:
+        (Path(os.environ['XDG_RUNTIME_DIR']) / 'easyset-panel-change').touch()
+    except (KeyError, OSError):
+        pass
+
+
 def _set_plugin_ids(panel, ids):
+    _allow_panel_change()
     args = []
     for i in ids:
         args += ['-t', 'int', '-s', str(i)]
@@ -1060,6 +1069,7 @@ def unpin_from_taskbar(app_id):
         return True
     panel, ids, _tl = _taskbar_panel()
     removed = False
+    _allow_panel_change()
     for i in taskbar_launchers(app_id):
         _xfconf('-p', '/plugins/plugin-%d/items' % i, '-r')
         ids = [x for x in ids if x != i]

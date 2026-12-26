@@ -124,6 +124,7 @@ set_panel_ids() {
     local panel="$1"; shift
     local args=() id
     for id in "$@"; do args+=(-t int -s "$id"); done
+    [ -z "${XDG_RUNTIME_DIR:-}" ] || touch "$XDG_RUNTIME_DIR/easyset-panel-change" 2>/dev/null || true   # panel-guard.py: this change is ours
     q -p "$panel/plugin-ids" --force-array "${args[@]}"
 }
 

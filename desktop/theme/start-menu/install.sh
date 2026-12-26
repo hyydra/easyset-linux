@@ -113,6 +113,7 @@ if [ -n "$wid" ]; then
   cur=$(xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" 2>/dev/null | sed -n 's/^[0-9][0-9]*$/&/p' || true)
   keep=(); for id in $cur; do [ "$id" = "$wid" ] || keep+=("$id"); done
   args=(); for id in "${keep[@]}"; do args+=(-t int -s "$id"); done
+  [ -z "${XDG_RUNTIME_DIR:-}" ] || touch "$XDG_RUNTIME_DIR/easyset-panel-change" 2>/dev/null || true   # panel-guard.py: this change is ours
   xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" --force-array "${args[@]}"
   echo "[ok] Whisker menu button removed from the panel (plugin $wid)."
 fi

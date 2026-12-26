@@ -13,7 +13,12 @@ q() { xfconf-query -c xfce4-panel "$@"; }
 panels() { q -l | sed -n 's|^\(/panels/panel-[0-9]*\)/plugin-ids$|\1|p'; }
 ids() { q -p "$1/plugin-ids" | grep -E '^[0-9]+$' || true; }
 type_of() { q -p "/plugins/plugin-$1" 2>/dev/null || true; }
-set_ids() { local panel="$1" args=() i; shift; for i in "$@"; do args+=(-t int -s "$i"); done; q -p "$panel/plugin-ids" --force-array "${args[@]}"; }
+set_ids() {
+    local panel="$1" args=() i; shift
+    for i in "$@"; do args+=(-t int -s "$i"); done
+    [ -z "${XDG_RUNTIME_DIR:-}" ] || touch "$XDG_RUNTIME_DIR/easyset-panel-change" 2>/dev/null || true   # panel-guard.py: this change is ours
+    q -p "$panel/plugin-ids" --force-array "${args[@]}"
+}
 restart_panel() {
     [ -n "${ES_TEST:-}" ] || ! pgrep -x xfce4-panel >/dev/null 2>&1 || xfce4-panel -r >/dev/null 2>&1 || true
 }
