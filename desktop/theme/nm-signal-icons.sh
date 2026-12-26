@@ -36,6 +36,10 @@ if [ "${1:-}" = --undo ]; then
 fi
 
 echo "==> Wi-Fi signal icons"
+# wait for a running icon build (minimal-icons.sh), which replaces the theme read below
+mkdir -p "${OUT%/*}"
+exec 9> "${OUT%/*}/.easylinux-icons.lock"
+flock -w 120 9 || { echo "[-] The icon build is still running; try again later" >&2; exit 1; }
 USER_THEME="${XDG_DATA_HOME:-$HOME/.local/share}/icons/$THEME"
 [ -d "$USER_THEME" ] || USER_THEME="$ICONS/$THEME"
 src() {   # path of the theme's icon for a wireless level

@@ -108,7 +108,7 @@ write_settings_ini() {   # $1 = file $2 = gtk-theme $3 = icon-theme $4 = prefer-
     f="$1"; gtk="$2"; icons="$3"; dark="$4"
     mkdir -p "$(dirname "$f")"
     # preserve other keys by rewriting only known keys (simple approach: regenerate managed file)
-    tmp="$f.easylinux.tmp"
+    tmp="$f.easylinux.$$.tmp"   # per process: the timers and the installer can run at once
     {
         echo "[Settings]"
         echo "gtk-theme-name=$gtk"
@@ -161,14 +161,15 @@ write_gtk_css() {   # $1 = file $2 = accent hex or empty
 selection { background-color: ${accent}; color: #ffffff; }
 $end"
     fi
-    if [ -f "$f" ]; then
-        # remove old managed block
-        awk -v b="$begin" -v e="$end" 'BEGIN{skip=0} index($0,b){skip=1;next} index($0,e){skip=0;next} !skip{print}' "$f" > "$f.easylinux.tmp"
-        mv "$f.easylinux.tmp" "$f"
-    fi
-    if [ -n "$block" ]; then
-        printf '\n%s\n' "$block" >> "$f"
-    fi
+    [ -f "$f" ] || [ -n "$block" ] || return 0
+    # write the whole file aside and swap it in, so that runs at the same time cannot mix
+    tmp="$f.easylinux.$$.tmp"
+    {
+        # everything but the old managed block
+        [ ! -f "$f" ] || awk -v b="$begin" -v e="$end" 'BEGIN{skip=0} index($0,b){skip=1;next} index($0,e){skip=0;next} !skip{print}' "$f"
+        [ -z "$block" ] || printf '\n%s\n' "$block"
+    } > "$tmp"
+    mv "$tmp" "$f"
 }
 
 apply() {   # $1 = light|dark

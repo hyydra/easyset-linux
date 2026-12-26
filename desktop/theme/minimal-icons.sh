@@ -13,6 +13,12 @@ DIR_DARK="$BASE/easylinux"          # dark icons (for light mode)
 DIR_LIGHT="$BASE/easylinux-white"   # white icons (for dark mode)
 PARENT="${EASYLINUX_ICON_PARENT:-elementary}"
 
+# One run at a time: the installer and the enforce timer can start this script together, and both
+# would build in the same .new folders. The lock ends with the script, also when it is killed.
+mkdir -p "$BASE"
+exec 9> "$BASE/.easylinux-icons.lock"
+flock -w 120 9 || { echo "[-] Another icon build is still running; try again later" >&2; exit 1; }
+
 if [ "${1:-}" = --undo ]; then
     rm -rf "$DIR_DARK" "$DIR_LIGHT"
     echo "[✓] Minimalist icons removed"
@@ -121,7 +127,11 @@ EOF
     if [ -d "$FINAL" ] && diff -rq -x icon-theme.cache "$DIR" "$FINAL" >/dev/null 2>&1; then
         rm -rf "$DIR"
     else
-        rm -rf "$FINAL" && mv "$DIR" "$FINAL"
+        # move the old theme aside first, so that it is missing only for a moment
+        rm -rf "$FINAL.old"
+        [ ! -d "$FINAL" ] || mv "$FINAL" "$FINAL.old"
+        mv "$DIR" "$FINAL"
+        rm -rf "$FINAL.old"
     fi
 }
 

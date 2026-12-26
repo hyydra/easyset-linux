@@ -308,6 +308,6 @@ if [ -f /etc/xdg/autostart/nm-applet.desktop ]; then
         pkill -x nm-applet || true; (setsid nm-applet --indicator >/dev/null 2>&1 &)
     fi
 fi
-bash "$SCRIPT_DIR/minimal-icons.sh" || true
+bash "$SCRIPT_DIR/minimal-icons.sh" || echo "[!] The icon set was not built; run $SCRIPT_DIR/minimal-icons.sh again"
 [ -x "$HOME/.local/bin/easylinux-theme" ] && "$HOME/.local/bin/easylinux-theme" refresh || true
 bash "$SCRIPT_DIR/nm-signal-icons.sh" || true

@@ -431,6 +431,18 @@ echo "-- minimalist, colourless icon set"
 MI=desktop/theme/minimal-icons.sh
 XDG_DATA_HOME="$SB/mi" bash "$MI" > "$SB/out" 2>&1
 D="$SB/mi/icons/easylinux"
+# the installer and the enforce timer can overlap: both runs must finish and leave a whole theme
+one="$(find "$D" -name '*.svg' | wc -l)"
+rm -rf "$SB/mi"
+XDG_DATA_HOME="$SB/mi" bash "$MI" > "$SB/par1" 2>&1 & p1=$!
+XDG_DATA_HOME="$SB/mi" bash "$MI" > "$SB/par2" 2>&1 & p2=$!
+r1=0; wait "$p1" || r1=$?; r2=0; wait "$p2" || r2=$?
+assert_eq "$r1 $r2" "0 0" "two icon builds at once both succeed"
+assert_eq "$(find "$D" -name '*.svg' | wc -l)" "$one" "and the icon set is complete"
+assert_eq "$(find "$SB/mi/icons" -maxdepth 1 -name '*.new' -o -maxdepth 1 -name '*.old' | wc -l)" 0 "no half-built theme is left behind"
+par="$(for _ in 1 2 3 4 5 6 7 8; do XDG_CONFIG_HOME="$SB/parconf" XDG_DATA_HOME="$SB/mi" ES_NO_RESTART=1 sh desktop/theme/easylinux-theme refresh 2>&1 & done; wait)"
+case "$par" in *"cannot stat"*) bad "theme refreshes at once do not take each other's files" ;; *) ok "theme refreshes at once do not take each other's files" ;; esac
+assert_eq "$(grep -c EASYSET_ACCENT_BEGIN "$SB/parconf/gtk-3.0/gtk.css")" 1 "and the accent is written once"
 for n in scalable/battery-full-charging scalable/battery-low scalable/xfce4-battery-ok-charging status/symbolic/battery-level-50-symbolic scalable/user-home scalable/user-trash scalable/drive-harddisk scalable/drive-removable-media scalable/easylinux-update; do assert_file "$D/$n.svg" "icon $n"; done
 for n in mintreport mintupdate mintupdate-updates-available mintupdate-up-to-date mintupdate-checking mintupdate-installing mintupdate-error mintupdate-type-kernel; do assert_file "$D/scalable/$n-symbolic.svg" "symbolic $n"; done
 assert_contains "$D/index.theme" "Inherits=elementary,hicolor" "overlay inherits the main icon theme (only adds icons)"

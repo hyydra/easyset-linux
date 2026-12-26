@@ -14,7 +14,7 @@ rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/easylinux/theme.conf"
 # remove managed accent CSS block (keep user CSS)
 for f in "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/gtk.css" "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css"; do
     [ -f "$f" ] || continue
-    awk '/\/\* EASYSET_ACCENT_BEGIN \*\//{skip=1;next} /\/\* EASYSET_ACCENT_END \*\//{skip=0;next} !skip{print}' "$f" > "$f.easylinux.tmp" && mv "$f.easylinux.tmp" "$f"
+    awk '/\/\* EASYSET_ACCENT_BEGIN \*\//{skip=1;next} /\/\* EASYSET_ACCENT_END \*\//{skip=0;next} !skip{print}' "$f" > "$f.easylinux.$$.tmp" && mv "$f.easylinux.$$.tmp" "$f"
 done
 
 if [ ! -f "$BACKUP" ]; then echo "[skip] No saved theme settings ($BACKUP)"; exit 0; fi
