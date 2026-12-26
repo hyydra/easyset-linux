@@ -7,6 +7,8 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
 make install DESTDIR="$STAGE" PREFIX=/usr >/dev/null
+# Python cache left in the source tree (by the tests, for example) is not part of the package
+find "$STAGE" -type d -name __pycache__ -prune -exec rm -rf {} +
 install -D -m 644 packaging/debian/copyright "$STAGE/usr/share/doc/easyset/copyright"
 # normalise permissions (mktemp makes the root 0700; the user's umask leaks into modes)
 chmod 755 "$STAGE"
