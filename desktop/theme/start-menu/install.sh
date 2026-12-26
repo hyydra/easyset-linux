@@ -66,8 +66,9 @@ Terminal=false
 X-GNOME-Autostart-enabled=true
 NoDisplay=true
 EOF
-# replace a running (older, non-resident) instance and start the resident one now
-if [ -z "${ES_TEST:-}" ] && [ -n "${DISPLAY:-}" ]; then
+# replace a running (older, non-resident) instance and start the resident one now; not from the
+# easylinux-enforce timer (ES_NO_RESTART): systemd stops whatever its service started when it ends
+if [ -z "${ES_TEST:-}" ] && [ -z "${ES_NO_RESTART:-}" ] && [ -n "${DISPLAY:-}" ]; then
   OLD_PID=$(cat "${XDG_RUNTIME_DIR:-/tmp}/easylinux-start-menu.pid" 2>/dev/null || true)
   if [ -n "$OLD_PID" ] && grep -aq easylinux-start-menu "/proc/$OLD_PID/cmdline" 2>/dev/null; then
     kill "$OLD_PID" 2>/dev/null || true
