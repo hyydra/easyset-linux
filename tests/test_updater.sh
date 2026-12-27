@@ -71,6 +71,17 @@ u.subprocess.run, u.subprocess.Popen, u.shutil.which = real_run, real_popen, rea
 shown = []
 u.notify = lambda t, b, a=None: (shown.append(t), 'later')[1]
 u.save_state({})
+u.updates_itself = lambda: True
+u.check(force=True, announce=True, fetch=fetch, now=4.0)
+check(not shown, 'no question when the package updates itself')
+(sb / 'state' / 'easylinux' / 'applied').write_text('0.4.0\n')
+u.check(force=True, announce=True, fetch=fetch, now=4.0); u.check(force=True, announce=True, fetch=fetch, now=4.5)
+check(len(shown) == 1, 'an update that waits for the next login is announced once')
+(sb / 'state' / 'easylinux' / 'applied').write_text('0.4.1\n')
+u.save_state({}); shown.clear()
+u.check(force=True, announce=True, fetch=fetch, now=4.0)
+check(not shown, 'and not when it is already applied')
+u.updates_itself = lambda: False
 u.check(force=True, announce=True, fetch=fetch, now=5.0)
 u.check(force=True, announce=True, fetch=fetch, now=6.0)
 check(len(shown) == 1, 'the same new version is announced only once')

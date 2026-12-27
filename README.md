@@ -90,7 +90,7 @@ easyset linux is built on top of **XFCE**: the look (theme, icons, panel, deskto
 
 #### Update notifications for easyset itself (`desktop/update`)
 - Part of `easyset --user` (or `easyset --updater` alone): a daily user timer looks for a newer GitHub release and shows a notification, once per version.
-- It **never installs on its own**: only *Update now* in the notification or `easylinux-update apply` does, through the signed apt repo (`pkexec apt-get install --only-upgrade easyset`) or, for a git clone, `git pull --ff-only` + `install.sh --user`.
+- **The installed package updates itself** once a day (see [Automatic updates](#automatic-updates-apt-repo)); this check then only tells you when to log out and in. Without that (a git clone, or `AUTO_UPDATE=0`) it asks first: only *Update now* in the notification or `easylinux-update apply` does, through the signed apt repo (`pkexec apt-get install --only-upgrade easyset`) or, for a git clone, `git pull --ff-only` + `install.sh --user`.
 - `easylinux-update status` shows the installed and the latest version. To turn the check off, put `{"check_easylinux_updates": false}` in `~/.config/easylinux/settings.json` (under `~/.easyset/config` in the Easyset session).
 
 ### 2. Hardware Tweaks (`hardware/`)
@@ -172,7 +172,9 @@ On install it applies the system settings (`easyset --system`: GRUB + rollback/b
 
 ### Automatic updates (apt repo)
 
-A signed apt repo is published to GitHub Pages on every release (`.github/workflows/apt-repo.yml`). Once added on a machine, `apt upgrade` (and the built-in easyset update manager) will pick up new easyset versions automatically.
+A signed apt repo is published to GitHub Pages on every release (`.github/workflows/apt-repo.yml`). **The package looks after itself:** installing it, also from a downloaded `.deb`, adds this repo and its key and starts `easyset-update.timer`, which installs a newer easyset once a day (only easyset, nothing else on the system). The system settings are applied right away with the safety net armed, the per-user ones at the next login; a notification says when to log out and in. This means that every published release reaches every machine without a question.
+
+To turn it off, add `AUTO_UPDATE=0` to `/etc/easyset/easyset.conf` and run `sudo systemctl disable --now easyset-update.timer`. Removing the package removes the timer and the repo it added; a repo you added yourself is left alone. A version before 0.4.11 that was not installed from the repo needs one last update by hand (below).
 
 Add the repo (signed, once `public.key` is published):
 ```bash

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""easylinux self-update (per user). Never installs anything without a click or an explicit command.
+"""easylinux self-update (per user). Never installs anything without a click or an explicit command;
+the installed package updates itself, see auto-update.sh. This one then only says when to log in again.
 
   easylinux-update check [--notify] [--force]   is a newer release on GitHub? (max. once per 6 h)
   easylinux-update apply                        update now (asks for the administrator password if needed)
@@ -121,6 +122,24 @@ def from_apt_repo():
     return 'hyydra.github.io/easyset-linux' in out
 
 
+def updates_itself():
+    """True when the package installs new versions by itself (auto-update.sh): no need to ask."""
+    if not shutil.which('systemctl'):
+        return False
+    try:
+        return subprocess.run(['systemctl', 'is-enabled', '--quiet', 'easyset-update.timer'], timeout=10).returncode == 0
+    except Exception:
+        return False
+
+
+def waiting_for_login(installed):
+    """True when a newer version is installed than the one applied to this user at login."""
+    try:
+        return is_newer(installed, (STATE.parent / 'applied').read_text().strip())
+    except OSError:
+        return False
+
+
 def notify(title, body, actions=None):
     """Desktop notification. With actions ({key: label}) waits for a click and returns the key;
     without, it has a Dismiss button. notify-send before 0.8 has no buttons: a plain popup then."""
@@ -168,7 +187,11 @@ def check(force=False, announce=False, fetch=fetch_releases, now=None):
     installed = installed_version()
     newer = is_newer(latest['version'], installed)
     result = {'installed': installed, 'latest': latest['version'], 'newer': newer, 'url': latest['url']}
-    if announce and newer and state.get('notified') != latest['version']:
+    if announce and waiting_for_login(installed) and state.get('login_notified') != installed:
+        state['login_notified'] = installed
+        save_state(state)
+        notify('easylinux', 'Updated to %s. Log out and in to use everything.' % installed)
+    if announce and newer and state.get('notified') != latest['version'] and not updates_itself():
         state['notified'] = latest['version']
         save_state(state)
         choice = notify('easylinux %s is available' % latest['version'],
@@ -192,7 +215,8 @@ def apply():
             return False
         before = installed_version()
         ok = _run([pkexec, '--disable-internal-agent', 'sh', '-c',
-                   'apt-get update && apt-get install --only-upgrade -y easyset'])
+                   'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --only-upgrade -y '
+                   '-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold easyset'])
         if not ok:
             notify('easylinux', 'The update did not finish. Nothing was changed by easylinux.')
             return False

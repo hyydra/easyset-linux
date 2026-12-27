@@ -31,6 +31,11 @@ assert_eq "$(find "$SB/root" -name __pycache__ -o -name '*.pyc' | wc -l | tr -d 
 assert_eq "$(find "$SB/root" -type d ! -perm 755 | wc -l | tr -d ' ')" 0 "all directories are 0755"
 assert_eq "$("$SB/root/usr/bin/easyset" --version)" "$VERSION" "installed command runs from the extracted package"
 SH="$(command -v dash || command -v sh)"; "$SH" -n "$SB/ctl/postinst"; assert_eq "$?" 0 "postinst syntax"
+"$SH" -n "$SB/ctl/prerm"; assert_eq "$?" 0 "prerm syntax"
+assert_contains "$SB/ctl/postinst" "auto-update.sh setup" "installing turns automatic updates on"
+for f in /usr/share/keyrings/easyset-archive-keyring.gpg /usr/lib/systemd/system/easyset-update.service /usr/lib/systemd/system/easyset-update.timer /usr/share/easyset/desktop/update/auto-update.sh; do
+    assert_file "$SB/root$f" "$f shipped"
+done
 "$SH" -n "$SB/root/usr/bin/easyset-session"; assert_eq "$?" 0 "easyset-session syntax"
 
 echo "-- easyset-session isolates XDG dirs under ~/.easyset and execs startxfce4"

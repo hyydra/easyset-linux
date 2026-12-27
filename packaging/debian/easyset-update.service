@@ -1,0 +1,8 @@
+[Unit]
+Description=easyset: install a newer easyset version
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-inhibit --what=sleep:shutdown --who=easyset --why=Updating /usr/share/easyset/desktop/update/auto-update.sh run

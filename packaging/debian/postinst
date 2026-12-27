@@ -18,5 +18,6 @@ MSG
         EASYLINUX_NO_PKG=1 /usr/bin/easyset --system \
             || echo "easyset: some system settings were not applied (see above); retry with: sudo easyset --system" >&2
     fi
+    /usr/share/easyset/desktop/update/auto-update.sh setup || true
 fi
 exit 0
