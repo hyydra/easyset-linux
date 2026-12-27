@@ -262,6 +262,10 @@ assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru-dark "06:59: still dark"
 EASYLINUX_NOW=07:00 th "$TB" --timer
 assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru "07:00: light again"
 assert_eq "$(cat "$XF/portal_color-scheme")" default "and the portal is told light"
+sed -i 's/^case "$1" in/[ "$1" != get ] || { echo "'"'default'"'"; exit 0; }\n&/' "$SB/bin/gsettings"   # as in the Easyset session
+echo prefer-dark > "$XF/portal_color-scheme"; EASYLINUX_NOW=12:00 th "$TB" --timer
+assert_eq "$(cat "$XF/portal_color-scheme")" default "also where reading the setting always says default"
+sed -i '/^\[ "$1" != get \]/d' "$SB/bin/gsettings"
 th "$TB" toggle
 assert_eq "$(cat "$XF/xsettings_Net_ThemeName")" Yaru-dark "toggle flips to dark"
 EASYLINUX_NOW=12:00 th "$TB" --timer

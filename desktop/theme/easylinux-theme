@@ -99,8 +99,9 @@ RELOAD_MARK="${XDG_STATE_HOME:-$HOME/.local/state}/easylinux/icon-reload-pending
 tell_portal() {   # light|dark
     command -v gsettings >/dev/null 2>&1 || return 0
     want=default; [ "$1" = dark ] && want=prefer-dark
-    [ "$(gsettings get org.x.apps.portal color-scheme 2>/dev/null)" = "'$want'" ] ||
-        gsettings set org.x.apps.portal color-scheme "$want" 2>/dev/null || true
+    # Set without asking first: the Easyset session has its own XDG_CONFIG_HOME, so a read there looks in
+    # another file than the one dconf writes, and would always say "default".
+    gsettings set org.x.apps.portal color-scheme "$want" 2>/dev/null || true
 }
 
 reload_icon_users() {
