@@ -195,6 +195,31 @@ check(sm.parse_xfconf_strings('only.desktop\n') == ['only.desktop'], 'single xfc
 check(sm.insert_before([1, 20, 2, 3], 21, 2) == [1, 20, 21, 2, 3], 'new launcher goes before the window list')
 check(sm.insert_before([1, 20, 2], 21, None) == [21, 1, 20, 2], 'new launcher goes first without a window list')
 check(sm.insert_before([1, 21, 2], 21, 2) == [1, 21, 2], 'inserting twice does not duplicate the plugin')
+
+# Power buttons ask first (the window itself is replaced by a recorder; no command is ever run)
+icons = [icon for _label, icon, _cmd in sm.POWER]
+check([i for i in icons if i not in sm.POWER_CONFIRM] == ['lock'], 'every power button except Lock asks for confirmation')
+check(set(sm.POWER_CONFIRM) <= set(icons), 'no confirmation text without a button')
+if sm.HAS_GTK:
+    class Recorder:
+        def __init__(self):
+            self.asked, self.ran, self._confirm_cmd = [], [], None
+        def show_confirm(self, label, icon, cmd):
+            self.asked.append(icon); self._confirm_cmd = cmd
+        def run_power(self, cmd):
+            self.ran.append(cmd)
+    for label, icon, cmd in sm.POWER:
+        r = Recorder()
+        sm.StartMenu.on_power(r, None, label, icon, cmd)
+        if icon == 'lock':
+            check(r.ran == [cmd] and not r.asked, 'Lock acts at once')
+        else:
+            check(r.asked == [icon] and not r.ran, f'{label}: the click only asks')
+            sm.StartMenu.on_confirm(r, None)
+            check(r.ran == [cmd], f'{label}: confirming runs it once')
+    r = Recorder()
+    sm.StartMenu.on_confirm(r, None)
+    check(not r.ran, 'nothing runs without a pending question')
 PY
 
 while IFS='|' read -r status msg; do

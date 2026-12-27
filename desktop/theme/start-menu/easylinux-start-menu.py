@@ -82,6 +82,14 @@ POWER = [
     ('Restart', 'restart', ['systemctl', 'reboot']),
     ('Shut Down', 'shutdown', ['systemctl', 'poweroff']),
 ]
+# Question and consequence shown before the action runs. Lock loses nothing, so it has no entry.
+POWER_CONFIRM = {
+    'logout': ('Log out now?', 'Open apps will close. Save your work first.'),
+    'sleep': ('Put the computer to sleep?', 'Open apps stay as they are.'),
+    'restart': ('Restart now?', 'Open apps will close. Save your work first.'),
+    'shutdown': ('Shut down now?', 'Open apps will close. Save your work first.'),
+}
+CONFIRM_ARM_MS = 400    # a double click on a power button must not confirm it as well
 
 
 def _normalize_conf(c):
@@ -1116,6 +1124,8 @@ if HAS_GTK:
             self._context_menu_open = False
             self._xbel_monitors = []
             self._refresh_timer = None
+            self._confirm_cmd = None
+            self._confirm_timer = None
 
             self.apps = load_apps()
             self.conf = load_conf()
@@ -1231,9 +1241,14 @@ if HAS_GTK:
                 else:
                     img = Gtk.Image.new_from_icon_name('system-shutdown-symbolic', Gtk.IconSize.BUTTON)
                 b.add(img)
-                b.connect('clicked', self.on_power, cmd)
+                b.connect('clicked', self.on_power, label, icon, cmd)
                 bottom.pack_end(b, False, False, 0)
-            self.root_box.pack_start(bottom, False, False, 0)
+            # The confirmation takes the place of the power bar inside the menu: a separate
+            # window would take the focus and the pointer grab, which closes the menu.
+            self.bottom_stack = Gtk.Stack()
+            self.bottom_stack.add_named(bottom, 'power')
+            self.bottom_stack.add_named(self._build_confirm_panel(), 'confirm')
+            self.root_box.pack_start(self.bottom_stack, False, False, 0)
 
             self.apply_css()
             self.populate()
@@ -1300,6 +1315,9 @@ if HAS_GTK:
             #power-bar button { background: transparent; box-shadow: none; border: none; }
             #power-bar button:hover { background: alpha(@theme_selected_bg_color,0.15); border-radius: 8px; }
             #power-bar button image { color: @theme_fg_color; -gtk-icon-style: symbolic; }
+            #confirm-panel { background: alpha(@theme_selected_bg_color,0.12); border-radius: 8px; padding: 8px 12px; }
+            #confirm-title { font-weight: bold; font-size: 13px; }
+            #confirm-sub { font-size: 11px; opacity: 0.75; }
             .app-area, .app-area viewport { background: transparent; }
             """
             prov = Gtk.CssProvider()
@@ -1613,6 +1631,7 @@ if HAS_GTK:
                 except Exception:
                     pass
                 self._refresh_timer = None
+            self.hide_confirm()
             for mon in self._xbel_monitors:
                 try:
                     mon.cancel()
@@ -1740,7 +1759,78 @@ if HAS_GTK:
             except Exception:
                 pass
 
-        def on_power(self, _btn, cmd):
+        def _build_confirm_panel(self):
+            panel = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            panel.set_name('confirm-panel')
+            panel.set_margin_top(6); panel.set_margin_bottom(8); panel.set_margin_start(12); panel.set_margin_end(12)
+            self.confirm_img = Gtk.Image()
+            panel.pack_start(self.confirm_img, False, False, 4)
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            text.set_valign(Gtk.Align.CENTER)
+            self.confirm_title = Gtk.Label(xalign=0)
+            self.confirm_title.set_name('confirm-title')
+            self.confirm_sub = Gtk.Label(xalign=0)
+            self.confirm_sub.set_name('confirm-sub')
+            text.pack_start(self.confirm_title, False, False, 0)
+            text.pack_start(self.confirm_sub, False, False, 0)
+            panel.pack_start(text, True, True, 0)
+            self.confirm_yes = Gtk.Button()
+            self.confirm_yes.set_valign(Gtk.Align.CENTER)
+            self.confirm_yes.connect('clicked', self.on_confirm)
+            self.confirm_no = Gtk.Button(label='Cancel')
+            self.confirm_no.set_valign(Gtk.Align.CENTER)
+            self.confirm_no.connect('clicked', lambda *_: self.hide_confirm())
+            panel.pack_end(self.confirm_yes, False, False, 0)
+            panel.pack_end(self.confirm_no, False, False, 0)
+            return panel
+
+        def show_confirm(self, label, icon, cmd):
+            title, sub = POWER_CONFIRM[icon]
+            self._confirm_cmd = cmd
+            self.confirm_title.set_text(title)
+            self.confirm_sub.set_text(sub)
+            self.confirm_yes.set_label(label)
+            style = self.confirm_yes.get_style_context()
+            if icon == 'sleep':
+                style.remove_class('destructive-action')
+            else:
+                style.add_class('destructive-action')
+            fg = _fg_hex(self)
+            self.confirm_img.set_from_pixbuf(_power_icon(icon, 22, fg) or icon_pixbuf(icon, 22, fg))
+            self.confirm_yes.set_sensitive(False)
+            if self._confirm_timer is not None:
+                GLib.source_remove(self._confirm_timer)
+            self._confirm_timer = GLib.timeout_add(CONFIRM_ARM_MS, self._arm_confirm)
+            self.bottom_stack.set_visible_child_name('confirm')
+            self.confirm_no.grab_focus()    # Enter cancels; the action needs a deliberate choice
+
+        def _arm_confirm(self):
+            self._confirm_timer = None
+            self.confirm_yes.set_sensitive(True)
+            return False
+
+        def hide_confirm(self):
+            if self._confirm_timer is not None:
+                GLib.source_remove(self._confirm_timer)
+                self._confirm_timer = None
+            if self._confirm_cmd is None:
+                return
+            self._confirm_cmd = None
+            self.bottom_stack.set_visible_child_name('power')
+            self.search.grab_focus()
+
+        def on_confirm(self, _btn):
+            cmd = self._confirm_cmd
+            if cmd:
+                self.run_power(cmd)
+
+        def on_power(self, _btn, label, icon, cmd):
+            if icon in POWER_CONFIRM:
+                self.show_confirm(label, icon, cmd)
+            else:
+                self.run_power(cmd)
+
+        def run_power(self, cmd):
             self.close_menu()
             try:
                 subprocess.Popen(cmd)
@@ -1749,7 +1839,10 @@ if HAS_GTK:
 
         def on_key(self, _w, event):
             if event.keyval == Gdk.KEY_Escape:
-                self.close_menu()
+                if self._confirm_cmd is not None:
+                    self.hide_confirm()     # first Escape only leaves the question
+                else:
+                    self.close_menu()
                 return True
             return False
 
