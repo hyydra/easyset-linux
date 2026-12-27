@@ -48,4 +48,47 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q nm-applet "/proc/$FAKE_PID/cmdline" &&
 kill "$FAKE_PID" 2>/dev/null
 assert_contains "$SB/started" "--setenv=XDG_CONFIG_HOME=$PROFILE/my config" "the settings folder is passed on"
 assert_eq "$(tail -n 2 "$SB/started" | tr '\n' ' ')" "nm-applet 30 " "started again with its options"
+
+echo "-- a switch that may not restart anything is finished by the timer"
+cat > "$SB/bin/xfconf-query" <<'EOF'
+#!/bin/sh
+# keeps values in files, like the real one: -c channel -p property [-s value | -r] | -l
+while [ $# -gt 0 ]; do case "$1" in -c) c=$2; shift ;; -p) p=$2; shift ;; -s) v=$2; set_=1; shift ;; -t) shift ;; -r) r=1 ;; -l) l=1 ;; esac; shift; done
+d="$XFDB/$c"; mkdir -p "$d"
+if [ "${l:-}" = 1 ]; then ls "$d" | tr '~' '/'; exit 0; fi
+f="$d/$(echo "$p" | tr '/' '~')"
+if [ "${r:-}" = 1 ]; then rm -f "$f"; echo "$p reset" >> "$XFDB/log"
+elif [ "${set_:-}" = 1 ]; then echo "$v" > "$f"; echo "$p $v" >> "$XFDB/log"
+else cat "$f" 2>/dev/null; fi
+EOF
+bash -c 'exec -a xfce4-panel sleep 60' & PANEL=$!; export PANEL
+printf '#!/bin/sh\ncase "$*" in *"-x xfce4-panel"*) echo "$PANEL" ;; *libsystray*) echo 77 ;; *) exit 1 ;; esac\n' > "$SB/bin/pgrep"
+printf '#!/bin/sh\necho "$*" >> "%s/panel-calls"\n' "$SB" > "$SB/bin/xfce4-panel"
+chmod +x "$SB"/bin/*
+export XFDB="$SB/xfdb" XDG_STATE_HOME="$SB/st"; MARK="$XDG_STATE_HOME/easylinux/icon-reload-pending"
+theme() { env -u ES_TEST EASYLINUX_NOW=12:00 "$@"; }
+SW="$TEST_ROOT/desktop/theme/easylinux-theme"
+xfconf-query -c xsettings -p /Net/ThemeName -s Yaru-dark
+theme ES_NO_RESTART=1 sh "$SW" --timer
+assert_eq "$(xfconf-query -c xsettings -p /Net/ThemeName | grep -c dark)" 0 "the drift guard switched the theme"
+assert_file "$MARK" "and left a mark for the icons"
+assert_no_file "$SB/panel-calls" "without restarting the panel"
+theme sh "$SW" --timer
+assert_contains "$SB/panel-calls" "-r" "the timer restarts the panel"
+assert_no_file "$MARK" "once"
+assert_contains "$SB/started" "--redraw-tray" "and has the tray redrawn"
+theme ES_NO_RESTART=1 sh "$SW" refresh
+assert_no_file "$MARK" "re-applying the same look leaves no mark"
+rm -f "$SB/panel-calls"; mkdir -p "${MARK%/*}"; touch -d '1 hour ago' "$MARK"
+theme sh "$SW" --timer
+assert_no_file "$SB/panel-calls" "a mark from before the login restarts nothing"
+assert_no_file "$MARK" "and is dropped"
+kill "$PANEL" 2>/dev/null
+
+echo "-- old-style tray icons are drawn again by a short size change"
+xfconf-query -c xfce4-panel -p /plugins/plugin-6 -s systray; xfconf-query -c xfce4-panel -p /plugins/plugin-6/icon-size -s 22
+xfconf-query -c xfce4-panel -p /plugins/plugin-7 -s systray; xfconf-query -c xfce4-panel -p /plugins/plugin-8 -s clock
+: > "$XFDB/log"
+ES_TRAY_DELAY=0 ES_TRAY_PAUSE=0 sh "$SW" --redraw-tray 5
+assert_eq "$(tr '\n' ' ' < "$XFDB/log")" "/plugins/plugin-6/icon-size 16 /plugins/plugin-6/icon-size 22 /plugins/plugin-7/icon-size 16 /plugins/plugin-7/icon-size reset " "the size the user had comes back, set or not"
 finish

@@ -99,7 +99,7 @@ def apt_run(before, after, ok=True):
     u.save_state({'checked': 5.0, 'latest': '0.5.0', 'notified': '0.5.0'})
     told.clear()
     return u.apply()
-check(apt_run('0.4.1', '0.5.0') is True and told == ['Updated to 0.5.0.'], 'apt update that worked is reported')
+check(apt_run('0.4.1', '0.5.0') is True and told == ['Updated to 0.5.0. Log out and in to use everything.'], 'apt update that worked is reported')
 check(u.load_state().get('notified') == '0.5.0', 'after an update the version is not announced again')
 check(apt_run('0.4.1', '0.4.1') is False and 'not in the apt repo yet' in told[0], 'apt has no newer version yet: says so, not "Updated"')
 check('notified' not in u.load_state(), 'and the version is announced again at the next check')

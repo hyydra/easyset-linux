@@ -200,7 +200,7 @@ def apply():
         after = installed_version()
         state = load_state()
         if is_newer(after, before):
-            notify('easylinux', 'Updated to %s.' % after)
+            notify('easylinux', 'Updated to %s. Log out and in to use everything.' % after)
         elif is_newer(state.get('latest'), after):
             state.pop('notified', None)                  # announce it again at the next check
             save_state(state)

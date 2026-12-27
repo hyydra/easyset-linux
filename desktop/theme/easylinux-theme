@@ -90,8 +90,17 @@ start_detached() {
 }
 
 # Programs that keep the old (white or dark) icons in memory are reloaded after a mode switch.
+# A run that may not restart anything (easylinux-enforce) leaves a mark, and the timer catches up;
+# otherwise the timer would find the right theme already set and the old icons would stay for good.
+RELOAD_MARK="${XDG_STATE_HOME:-$HOME/.local/state}/easylinux/icon-reload-pending"
 reload_icon_users() {
-    [ -z "${ES_NO_RESTART:-}" ] && [ -z "${ES_TEST:-}" ] || return 0
+    if [ -n "${ES_NO_RESTART:-}" ]; then
+        # only a real switch: re-applying the look that is already on changes no icon
+        if [ "${SWITCHED:-}" = 1 ]; then { mkdir -p "${RELOAD_MARK%/*}" && : > "$RELOAD_MARK"; } 2>/dev/null || true; fi
+        return 0
+    fi
+    [ -z "${ES_TEST:-}" ] || return 0
+    rm -f "$RELOAD_MARK"
     for app in nm-applet xfce4-notes; do
         # start it again with the options it had (nm-applet --indicator)
         pid="$(pgrep -o -u "$(id -u)" -x "$app" 2>/dev/null)" || continue
@@ -104,11 +113,46 @@ reload_icon_users() {
         fi
     done
     pgrep -x xfce4-panel >/dev/null 2>&1 || return 0
+    tray="$(pgrep -n -u "$(id -u)" -f 'wrapper-2\.0 .*libsystray\.so' 2>/dev/null)" || tray=""
     # The weather plugin saves the icon folder it has loaded when the panel restarts, which would
     # undo the new setting: end it without a chance to save, then restart the panel.
     pkill -9 -f 'wrapper-2\.0 .*libweather\.so' 2>/dev/null || true
     # run in the foreground (it only sends a message): a background child could be killed first
     timeout 15 xfce4-panel -r >/dev/null 2>&1 || true
+    start_detached "$(readlink -f "$0")" --redraw-tray "$tray"
+}
+
+# Is the mark newer than the running panel? One from before a login is not: that panel started with the
+# right icons, and must not be restarted while the session is still coming up.
+reload_due() {
+    age="$(ps -o etimes= -p "$(pgrep -o -u "$(id -u)" -x xfce4-panel 2>/dev/null)" 2>/dev/null | tr -d ' ')"
+    [ -n "$age" ] && [ "$(stat -c %Y "$RELOAD_MARK")" -ge "$(( $(date +%s) - age ))" ]
+}
+
+# The panel takes several seconds to come back: wait for a tray other than the one before ($1).
+wait_for_tray() {
+    n=0
+    while [ "$n" -lt 60 ]; do
+        now="$(pgrep -n -u "$(id -u)" -f 'wrapper-2\.0 .*libsystray\.so' 2>/dev/null)" || now=""
+        [ -n "$now" ] && [ "$now" != "${1:-}" ] && break
+        sleep 0.5; n=$((n + 1))
+    done
+    sleep "${ES_TRAY_DELAY:-3}"   # and for the other programs to put their icons in it
+}
+
+# Old-style tray icons (Mint's update shield, for one) belong to other programs, which draw them once and
+# again only when their size changes: neither a new icon theme nor a new panel gives them the new colour.
+# Change the tray's icon size for a moment, then put back what was set.
+redraw_tray() {
+    for p in $(xfconf-query -c xfce4-panel -l 2>/dev/null | grep -E '^/plugins/plugin-[0-9]+$'); do
+        [ "$(xfconf-query -c xfce4-panel -p "$p" 2>/dev/null)" = systray ] || continue
+        old="$(xfconf-query -c xfce4-panel -p "$p/icon-size" 2>/dev/null)" || old=""
+        tmp=16; [ "$old" != 16 ] || tmp=22
+        xfconf-query -c xfce4-panel -p "$p/icon-size" -n -t int -s "$tmp"
+        sleep "${ES_TRAY_PAUSE:-0.5}"
+        if [ -n "$old" ]; then xfconf-query -c xfce4-panel -p "$p/icon-size" -n -t int -s "$old"
+        else xfconf-query -c xfce4-panel -p "$p/icon-size" -r; fi
+    done
 }
 
 write_settings_ini() {   # $1 = file $2 = gtk-theme $3 = icon-theme $4 = prefer-dark (true/false)
@@ -287,8 +331,13 @@ case "${1:-status}" in
     toggle)     [ "$(current)" = dark ] && MODE=light || MODE=dark; save_conf; apply "$MODE"; echo "theme: $MODE accent=$ACCENT" ;;
     auto)       MODE=auto; save_conf; s=$(scheduled); apply "$s"; echo "theme: automatic ($LIGHT_AT light, $DARK_AT dark), now $s accent=$ACCENT" ;;
     accent)     ACCENT="${2:-default}"; save_conf; apply "$(current)"; echo "accent: $ACCENT (applied)" ;;
-    --timer)    [ "$MODE" = auto ] || exit 0; s=$(scheduled); [ "$(current)" = "$s" ] || apply "$s" ;;
+    --timer)    if [ -z "${ES_NO_RESTART:-}" ] && [ -e "$RELOAD_MARK" ]; then
+                    if reload_due; then reload_icon_users; else rm -f "$RELOAD_MARK"; fi
+                fi
+                [ "$MODE" = auto ] || exit 0
+                s=$(scheduled); [ "$(current)" = "$s" ] || { SWITCHED=1; apply "$s"; } ;;
     refresh)    apply "$(current)" ;;
+    --redraw-tray) wait_for_tray "${2:-}"; redraw_tray ;;   # run by reload_icon_users
     status)     echo "mode=$MODE light_at=$LIGHT_AT dark_at=$DARK_AT now=$(current) accent=$ACCENT" ;;
     *)          echo "Usage: ${0##*/} light|dark|toggle|auto|accent <name>|refresh|status" >&2; exit 1 ;;
 esac
