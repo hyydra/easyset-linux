@@ -344,16 +344,34 @@ chmod +x "$SB/bin/xfconf-query"; export XP="$SB/xp"
 printf '1\n' > "$XP/_panels"; : > "$XP/_panels.arr"
 printf '1\n6\n18\n8\n' > "$XP/_panels_panel-1_plugin-ids"; : > "$XP/_panels_panel-1_plugin-ids.arr"
 echo whiskermenu > "$XP/_plugins_plugin-1"; echo systray > "$XP/_plugins_plugin-6"; echo xkb > "$XP/_plugins_plugin-18"; echo clock > "$XP/_plugins_plugin-8"
-li() { HOME="$SB/home" PATH="$SB/bin:$PATH" bash desktop/xfce-global-keyboard/layout-indicator.sh "$@" > "$SB/out" 2>&1; }
+li() { HOME="$SB/home" XDG_CONFIG_HOME="$SB/licfg" PATH="$SB/bin:$PATH" bash desktop/xfce-global-keyboard/layout-indicator.sh "$@" > "$SB/out" 2>&1; }
 li; li
 assert_eq "$(paste -sd' ' "$XP/_panels_panel-1_plugin-ids")" "1 6 19 8" "genmon takes the xkb plugin's place on the panel"
 assert_eq "$(cat "$XP/_plugins_plugin-19")" genmon "new plugin is a Generic Monitor"
 assert_contains "$XP/_plugins_plugin-19_command" "easylinux-layout genmon-19" "it runs easylinux-layout with its own name"
 assert_contains "$SB/out" "already installed" "second run changes nothing"
 assert_file "$SB/home/.local/bin/easylinux-layout" "helper installed"
+RC="$SB/licfg/xfce4/panel/genmon-19.rc"
+assert_contains "$RC" "Command=$SB/home/.local/bin/easylinux-layout genmon-19" "genmon before 4.2 gets its settings file too"
+echo "Command=" > "$RC"; li
+assert_contains "$RC" "easylinux-layout genmon-19" "an indicator without that file is repaired"
 li --undo
 assert_eq "$(paste -sd' ' "$XP/_panels_panel-1_plugin-ids")" "1 6 18 8" "undo puts the xkb plugin back"
 assert_no_file "$XP/_plugins_plugin-19" "undo removes the genmon plugin"
+assert_no_file "$RC" "and its settings file"
+printf '1\n6\n8\n' > "$XP/_panels_panel-1_plugin-ids"; rm -f "$XP/_plugins_plugin-18"
+printf '#!/bin/sh\necho "layout:     ${LAYOUTS}"\n' > "$SB/bin/setxkbmap"; chmod +x "$SB/bin/setxkbmap"
+LAYOUTS=us li
+assert_eq "$(paste -sd' ' "$XP/_panels_panel-1_plugin-ids")" "1 6 8" "one layout, no xkb plugin: nothing is added"
+mkdir -p "$SB/run"; LAYOUTS=us,hu XDG_RUNTIME_DIR="$SB/run" li; LAYOUTS=us,hu li
+assert_eq "$(paste -sd' ' "$XP/_panels_panel-1_plugin-ids")" "1 6 9 8" "two layouts, no xkb plugin: the indicator goes next to the tray, once"
+assert_file "$SB/run/easyset-panel-change" "the panel guard is told about the change"
+li --undo
+assert_eq "$(paste -sd' ' "$XP/_panels_panel-1_plugin-ids")" "1 6 8" "undo takes the added indicator off"
+printf 'false\n' > "$XP/_Default_XkbDisable"; printf 'us,hu\n' > "$XP/_Default_XkbLayout"; echo other > "$XP/_plugins_plugin-6"
+LAYOUTS=us li
+assert_eq "$(paste -sd' ' "$XP/_panels_panel-1_plugin-ids")" "1 6 9 8" "layouts from the XFCE settings count too; without a tray it goes before the clock"
+li --undo; rm -f "$SB/bin/setxkbmap"
 unset XP
 
 echo "-- panel look"
