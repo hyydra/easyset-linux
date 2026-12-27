@@ -80,8 +80,10 @@ yaru_theme() {   # $1 = light|dark
 # Start a program that must outlive this script: under the theme timer (a oneshot systemd service)
 # anything started as a plain background child is killed as soon as the service ends.
 start_detached() {
+    # systemd does not know the settings folder of the Easyset session, so pass it on
     if command -v systemd-run >/dev/null 2>&1 &&
-        systemd-run --user --collect --quiet "$@" >/dev/null 2>&1; then
+        systemd-run --user --collect --quiet ${XDG_CONFIG_HOME:+"--setenv=XDG_CONFIG_HOME=$XDG_CONFIG_HOME"} \
+            "$@" >/dev/null 2>&1; then
         return 0
     fi
     (setsid "$@" >/dev/null 2>&1 &)
@@ -91,9 +93,14 @@ start_detached() {
 reload_icon_users() {
     [ -z "${ES_NO_RESTART:-}" ] && [ -z "${ES_TEST:-}" ] || return 0
     for app in nm-applet xfce4-notes; do
-        if pkill -x "$app" 2>/dev/null; then
+        # start it again with the options it had (nm-applet --indicator)
+        pid="$(pgrep -o -u "$(id -u)" -x "$app" 2>/dev/null)" || continue
+        args="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"
+        case "$args" in *" "*) args="${args#* }" ;; *) args="" ;; esac
+        if pkill -u "$(id -u)" -x "$app" 2>/dev/null; then
             sleep 1
-            start_detached "$app"
+            # shellcheck disable=SC2086  # one word per option
+            start_detached "$app" $args
         fi
     done
     pgrep -x xfce4-panel >/dev/null 2>&1 || return 0

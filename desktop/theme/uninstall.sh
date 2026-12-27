@@ -2,7 +2,9 @@
 # Put back the look the user had before desktop/theme/install.sh, and stop the light/dark timer.
 set -euo pipefail
 BACKUP="${XDG_STATE_HOME:-$HOME/.local/state}/easylinux/theme-backup"
-UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/../user-units.sh"
+UNITS="$(es_unit_dir)"
 
 if [ -z "${ES_TEST:-}" ]; then
     systemctl --user disable --now easylinux-theme.timer >/dev/null 2>&1 || true

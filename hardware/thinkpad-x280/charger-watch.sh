@@ -19,7 +19,10 @@ MIN_FLIPS="${CW_MIN_FLIPS:-4}"     # flips inside the window that count as flapp
 COOLDOWN="${CW_COOLDOWN:-300}"     # seconds between two snapshots
 UNIT="x280-charger-watch.service"
 BIN="${HOME}/.local/bin/x280-charger-watch"
-UNIT_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$UNIT"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+# systemd --user does not read the profile of the Easyset session (see desktop/user-units.sh)
+[ "$CONFIG" != "$HOME/.easyset/config" ] || CONFIG="$HOME/.config"
+UNIT_FILE="$CONFIG/systemd/user/$UNIT"
 
 rd() { cat "$1" 2>/dev/null || echo "-"; }
 

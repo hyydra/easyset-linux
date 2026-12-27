@@ -8,6 +8,7 @@
 # settings outside XFCE are not touched.
 set -euo pipefail
 
+. "$(dirname "${BASH_SOURCE[0]}")/../user-units.sh"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 XFCE="$CONFIG/xfce4"
 XML="$XFCE/xfconf/xfce-perchannel-xml"
@@ -89,7 +90,7 @@ undo() {
     if [ -d "$from/sessions" ]; then mkdir -p "$SESSIONS"; cp -a "$from/sessions/." "$SESSIONS/"; fi
     if [ -d "$from/autostart" ]; then mkdir -p "$CONFIG/autostart"; cp -a "$from/autostart/." "$CONFIG/autostart/"; fi
     if [ -d "$from/state" ]; then cp -a "$from/state/." "$STATE/"; fi
-    if live && [ -f "$CONFIG/systemd/user/$GUARD" ]; then systemctl --user enable "$GUARD" >/dev/null 2>&1 || true; fi
+    if live && [ -f "$(es_unit_dir)/$GUARD" ]; then systemctl --user enable "$GUARD" >/dev/null 2>&1 || true; fi
     echo "[✓] Restored. Log out and back in now, so that every part of XFCE reads the old settings."
 }
 

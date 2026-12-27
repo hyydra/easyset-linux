@@ -2,12 +2,14 @@
 # Per-user automatic updates (no root): update the user's Flatpak apps once a day.
 set -euo pipefail
 
-UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 echo "==> Flatpak auto-update"
 if ! command -v flatpak >/dev/null 2>&1; then
     echo "[skip] flatpak not installed"
     exit 0
 fi
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/../user-units.sh"
+UNITS="$(es_unit_dir)"
 
 if [ "${1:-}" = --undo ]; then
     systemctl --user disable --now easylinux-flatpak-update.timer >/dev/null 2>&1 || true

@@ -13,7 +13,8 @@ THEMES="${EASYLINUX_THEMES_DIR:-/usr/share/themes}"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/easylinux"
 BACKUP="$STATE/theme-backup"
 BIN="$HOME/.local/bin/easylinux-theme"
-UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+. "$SCRIPT_DIR/../user-units.sh"
+UNITS="$(es_unit_dir)"
 
 echo "==> Yaru theme with light/dark cycle"
 if ! command -v xfconf-query >/dev/null 2>&1; then
@@ -59,12 +60,20 @@ install -m 755 "$SCRIPT_DIR/easylinux-theme" "$BIN"
 
 # check the schedule every 10 minutes and at login; the switch itself only happens when it changes
 mkdir -p "$UNITS"
+# up to 0.4.8 the Easyset session got them in its own profile, where systemd never looks
+if [ "$UNITS" != "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" ]; then
+    for u in theme.service theme.timer enforce.service enforce.timer panel-guard.service; do
+        rm -f "$XDG_CONFIG_HOME/systemd/user/easylinux-$u"
+    done
+fi
 cat > "$UNITS/easylinux-theme.service" <<EOF
 [Unit]
 Description=easylinux: light/dark theme by time of day
+$(es_unit_condition)
 
 [Service]
 Type=oneshot
+$(es_unit_env)
 ExecStart=$BIN --timer
 EOF
 cat > "$UNITS/easylinux-theme.timer" <<EOF
@@ -106,9 +115,11 @@ chmod +x "$HOME/.local/bin/easylinux-enforce"
 cat > "$UNITS/easylinux-enforce.service" <<EOF
 [Unit]
 Description=easylinux: re-apply desktop settings
+$(es_unit_condition)
 
 [Service]
 Type=oneshot
+$(es_unit_env)
 ExecStart=$HOME/.local/bin/easylinux-enforce
 EOF
 cat > "$UNITS/easylinux-enforce.timer" <<EOF
@@ -128,8 +139,10 @@ EOF
 cat > "$UNITS/easylinux-panel-guard.service" <<EOF
 [Unit]
 Description=easylinux: keep the taskbar items in place
+$(es_unit_condition)
 
 [Service]
+$(es_unit_env)
 ExecStart=$STAGE/panel-guard.py
 Restart=on-failure
 RestartSec=5

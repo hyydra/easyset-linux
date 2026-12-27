@@ -13,4 +13,7 @@ export XDG_CACHE_HOME="$PROFILE/cache"
 export XDG_STATE_HOME="$PROFILE/state"
 export EASYSET_SESSION=1
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+# systemd --user started before this script: tell it which session this is, for the units that only
+# belong here (easyset-user-setup takes it back in the plain Xfce session)
+systemctl --user import-environment EASYSET_SESSION >/dev/null 2>&1 || true
 exec startxfce4
