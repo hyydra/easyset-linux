@@ -52,12 +52,8 @@ EOF
     echo "[✓] Updated /etc/udev/rules.d/99-lenovo-charge-fix.rules with TEST existence check"
 fi
 
-echo "=== 4. Fixing ALSA snd-ioctl32 Modprobe Error ==="
-if grep -q "snd-ioctl32" /etc/modprobe.d/alsa-base.conf 2>/dev/null; then
-    # snd-ioctl32 is obsolete in modern kernels; append '; : ;' so retcode is 0
-    sed -i 's|/sbin/modprobe --quiet --use-blacklist snd-ioctl32|/sbin/modprobe --quiet --use-blacklist snd-ioctl32 2>/dev/null \|\| true|g' /etc/modprobe.d/alsa-base.conf
-    echo "[✓] Patched obsolete snd-ioctl32 call in /etc/modprobe.d/alsa-base.conf"
-fi
+echo "=== 4. Fixing ALSA snd Modprobe Error ==="
+bash "$SCRIPT_DIR/fix-alsa-snd.sh" /etc/modprobe.d/alsa-base.conf
 
 echo "=== 5. Clearing Crash Dumps & Resetting Failed Systemd Services ==="
 rm -rf /var/crash/*

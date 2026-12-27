@@ -8,7 +8,7 @@ Automated scripts and configurations to address known hardware quirks and system
 1. **Touchpad & TrackPoint Buttons Bug**: Configures `synaptics_intertouch=0` in `/etc/modprobe.d/psmouse.conf` to prevent physical button dropouts caused by SMBus passthrough conflicts.
 2. **Sleep / Resume Touchpad Recovery**: Adds a systemd sleep hook (`/etc/systemd/system-sleep/touchpad-reload.sh`) to automatically reload the PS/2 mouse driver after suspend.
 3. **Udev Lenovo Charge Rule**: Adds a file existence check (`TEST`) to avoid initramfs boot warnings if `lenovo-charge-fix.sh` is missing.
-4. **ALSA `snd-ioctl32` Warning**: Patches obsolete 32-bit ioctl module call in `alsa-base.conf`.
+4. **ALSA `snd` Boot Error**: Optional helper modules (`snd-ioctl32`, `snd-seq`) that cannot be loaded early in the boot no longer make the `snd` line in `alsa-base.conf` fail (`fix-alsa-snd.sh`).
 5. **Crash Dumps & Failed Units**: Flushes stale `/var/crash` dumps and resets systemd failed units.
 6. **Initramfs Update**: Automatically runs `update-initramfs -u` to apply driver options early at boot.
 
