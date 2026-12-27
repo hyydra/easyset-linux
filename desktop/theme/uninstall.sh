@@ -23,6 +23,8 @@ if [ ! -f "$BACKUP" ]; then echo "[skip] No saved theme settings ($BACKUP)"; exi
 while IFS=$'\t' read -r channel prop value; do
     if [ "$channel" = gsettings ]; then
         command -v gsettings >/dev/null 2>&1 && gsettings set org.gnome.desktop.interface "$prop" "${value:-default}" 2>/dev/null || true
+    elif [ "$channel" = portal ]; then
+        command -v gsettings >/dev/null 2>&1 && gsettings set org.x.apps.portal "$prop" "${value:-default}" 2>/dev/null || true
     elif [ -n "$value" ]; then
         xfconf-query -c "$channel" -p "$prop" -n -t string -s "$value"
     else

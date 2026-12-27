@@ -93,6 +93,16 @@ start_detached() {
 # A run that may not restart anything (easylinux-enforce) leaves a mark, and the timer catches up;
 # otherwise the timer would find the right theme already set and the old icons would stay for good.
 RELOAD_MARK="${XDG_STATE_HOME:-$HOME/.local/state}/easylinux/icon-reload-pending"
+# On XFCE and Mint, apps (Chrome, Electron apps such as Claude) ask the desktop portal for light or
+# dark, and its xapp backend keeps that in a key of its own. Without it their tray icon stays dark
+# on a dark taskbar. A desktop without that backend has no such key: nothing happens there.
+tell_portal() {   # light|dark
+    command -v gsettings >/dev/null 2>&1 || return 0
+    want=default; [ "$1" = dark ] && want=prefer-dark
+    [ "$(gsettings get org.x.apps.portal color-scheme 2>/dev/null)" = "'$want'" ] ||
+        gsettings set org.x.apps.portal color-scheme "$want" 2>/dev/null || true
+}
+
 reload_icon_users() {
     if [ -n "${ES_NO_RESTART:-}" ]; then
         # only a real switch: re-applying the look that is already on changes no icon
@@ -294,6 +304,8 @@ apply() {   # $1 = light|dark
         gsettings set org.gnome.desktop.interface icon-theme "$icons" 2>/dev/null || true
     fi
 
+    tell_portal "$1"
+
     # Keep GTK3/GTK4 settings.ini in sync (many non-XFCE-session apps read these).
     conf_home="${XDG_CONFIG_HOME:-$HOME/.config}"
     write_settings_ini "$conf_home/gtk-3.0/settings.ini" "$theme_name" "$icons" "$prefer_dark"
@@ -334,6 +346,8 @@ case "${1:-status}" in
     --timer)    if [ -z "${ES_NO_RESTART:-}" ] && [ -e "$RELOAD_MARK" ]; then
                     if reload_due; then reload_icon_users; else rm -f "$RELOAD_MARK"; fi
                 fi
+                # also without a switch: after an update the portal may not know the look yet
+                tell_portal "$(current)"
                 [ "$MODE" = auto ] || exit 0
                 s=$(scheduled); [ "$(current)" = "$s" ] || { SWITCHED=1; apply "$s"; } ;;
     refresh)    apply "$(current)" ;;

@@ -45,6 +45,10 @@ if [ ! -f "$BACKUP" ]; then
         fi
     } > "$BACKUP"
 fi
+# added later, so it can be missing from an older backup; saved before the first change to it
+if command -v gsettings >/dev/null 2>&1 && ! grep -q '^portal' "$BACKUP"; then
+    printf 'portal\tcolor-scheme\t%s\n' "$(gsettings get org.x.apps.portal color-scheme 2>/dev/null | tr -d "'")" >> "$BACKUP"
+fi
 
 ICONS="${EASYLINUX_ICONS_DIR:-/usr/share/icons}"
 if [ ! -f "$ICONS/elementary/index.theme" ]; then
