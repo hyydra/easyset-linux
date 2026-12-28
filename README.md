@@ -159,7 +159,8 @@ The outline icons are also available on their own as **easyset linux** (CC0, pub
 
 In a graphical session the installed package asks for the administrator password in a normal window (polkit, the Linux counterpart of Windows UAC) instead of `sudo` in a terminal. It is as safe as sudo: the password is still required, the dialog names the action ("easylinux wants to change system settings"), and the password is remembered for a few minutes, so a multi-step run asks once.
 - The polkit action `org.easyset.apply` is bound to the installed, root-owned `easyset` command, which (through `--as-root`) runs nothing but the `*.sh` scripts shipped in its own install directory; path tricks (`..`, absolute paths) are refused.
-- From a git checkout, or without a graphical session, `sudo` is used as before (set `EASYLINUX_NO_POLKIT=1` to force it).
+- Single system commands that need root (installing kitty, staging the Intel ME update) use the same kind of window through plain `pkexec`. Cancelling it means no: nothing falls back to `sudo`.
+- Scripts from a git checkout, and everything without a graphical session, use `sudo` as before (set `EASYLINUX_NO_POLKIT=1` to force it).
 - Needs a polkit authentication agent in the session; XFCE/Xubuntu already runs one (`policykit-1-gnome`, `mate-polkit` or `lxpolkit`), and the package recommends one.
 
 ## Install as a package

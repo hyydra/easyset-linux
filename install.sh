@@ -4,24 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROG="${EASYLINUX_PROG:-$0}"
 
-# Run a command as root. In a graphical session with the package installed this shows the polkit
-# administrator prompt (like Windows UAC) instead of asking for sudo in a terminal; the polkit
-# action only allows this command to run the root-owned scripts of its own install directory.
-POLKIT_POLICY="${EASYLINUX_POLKIT_POLICY:-/usr/share/polkit-1/actions/org.easyset.policy}"
-as_root() {
-    if [ "$(id -u)" -eq 0 ]; then "$@"; return; fi
-    if [ -z "${EASYLINUX_NO_POLKIT:-}" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] \
-       && command -v pkexec >/dev/null 2>&1 && [ -f "$POLKIT_POLICY" ] \
-       && [ "$1" = bash ] && [ "$(stat -c %U "$ROOT_DIR")" = root ] && [ ! -w "$ROOT_DIR" ]; then
-        local script="${2#"$ROOT_DIR"/}" exe
-        exe="$(grep -o '[^>]*/bin/easyset<' "$POLKIT_POLICY" | head -1)"; exe="${exe%<}"
-        if [ "$script" != "$2" ] && [ -x "$exe" ]; then
-            pkexec "$exe" --as-root "$script" "${@:3}"
-            return
-        fi
-    fi
-    sudo "$@"
-}
+# as_root: polkit administrator prompt in a graphical session, sudo otherwise
+# shellcheck source=safety/as-root.sh
+source "$ROOT_DIR/safety/as-root.sh"
 
 # Run one step; never abort the whole run because one module is not applicable.
 # With --dry-run (EASYLINUX_DRY_RUN=1) the step is only listed: nothing is run, nothing is changed.
@@ -107,12 +92,12 @@ show_menu() {
     echo "  files and GRUB. Read the README first. "
     echo "========================================="
     echo "1) Install XFCE Panel Auto-Restart Watchdog"
-    echo "2) Apply ThinkPad X280 Hardware & Driver Fixes (requires sudo)"
-    echo "3) Configure ThinkPad X280 Touchpad Left/Right Split (requires sudo)"
+    echo "2) Apply ThinkPad X280 Hardware & Driver Fixes (asks for the administrator password)"
+    echo "3) Configure ThinkPad X280 Touchpad Left/Right Split (asks for the administrator password)"
     echo "4) Set XFCE Global Keyboard Layout (No per-window language switching)"
     echo "5) Windows-style Ctrl+C / Ctrl+V everywhere (kitty terminal)"
     echo "6) Keyboard backlight keys (Fn+Space)"
-    echo "7) Password keyring (GNOME Keyring, requires sudo)"
+    echo "7) Password keyring (GNOME Keyring, asks for the administrator password)"
     echo "8) Windows-style Update Manager (GUI & wake updater)"
     echo "9) Install Everything"
     echo "10) Exit"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Intel Management Engine (ME) firmware update for the ThinkPad X280, with a guarded reboot.
-# Run as your normal user; the root steps ask for your password with sudo. Never runs by itself.
+# Run as your normal user; the root steps ask for your password (polkit window, or sudo without a graphical session). Never runs by itself.
 #
 #   (no option) / --check   read-only checks: charger, battery, UEFI boot, EFI partition space,
 #                           fwupd's UEFI updater, Secure Boot, GRUB menu, unconfirmed easylinux
@@ -23,7 +23,8 @@ FWUPD_EFI_DIRS="${EASYLINUX_FWUPD_EFI_DIRS:-/usr/libexec/fwupd/efi /usr/lib/fwup
 GRUB_DEFAULT="${EASYLINUX_GRUB_DEFAULT:-/etc/default/grub}"
 GUARD_STATE="${ES_STATE_DIR:-/var/lib/easylinux}"
 ME_STATE="${EASYLINUX_ME_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/easylinux/intel-me-staged}"
-SUDO="${EASYLINUX_SUDO:-sudo}"
+# shellcheck source=../../safety/as-root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../safety/as-root.sh"
 MIN_BATTERY=30
 MIN_ESP_MB=32
 
@@ -153,11 +154,11 @@ checks() {
 }
 
 stage() {
-    echo "=== Staging the update (sudo asks for your password) ==="
-    $SUDO fwupdmgr refresh --force || echo "  [warn] metadata refresh failed; using the cached metadata"
+    echo "=== Staging the update (asks for your password) ==="
+    as_root fwupdmgr refresh --force || echo "  [warn] metadata refresh failed; using the cached metadata"
     read_me
     if [ -z "${ME_OFFER:-}" ]; then echo "  [done] LVFS offers no newer Intel ME version. Nothing to do."; return 2; fi
-    if ! $SUDO fwupdmgr update "$ME_ID" --no-reboot-check; then
+    if ! as_root fwupdmgr update "$ME_ID" --no-reboot-check; then
         echo "=== fwupd could not stage the update. Not rebooting. ==="; return 1
     fi
 }
@@ -201,7 +202,7 @@ EOF
     read -rp "Save your work, then type REBOOT to restart now (anything else cancels): " ans
     if [ "$ans" = REBOOT ]; then
         sync
-        $SUDO systemctl reboot
+        as_root systemctl reboot
     else
         echo "Cancelled. The update stays staged and runs at your next reboot."
     fi

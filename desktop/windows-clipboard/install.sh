@@ -6,6 +6,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../safety/as-root.sh
+source "$SCRIPT_DIR/../../safety/as-root.sh"
 KITTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kitty"
 HELPERS="${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/helpers.rc"
 INCLUDE_LINE="include easylinux.conf"
@@ -18,13 +20,13 @@ install_kitty() {
         echo "[!] kitty is not installed and package installation is disabled here"
         return 1
     fi
-    echo "[!] kitty is not installed; installing it with the system package manager (needs sudo)"
-    if   command -v apt-get >/dev/null 2>&1; then sudo apt-get install -y kitty
-    elif command -v dnf     >/dev/null 2>&1; then sudo dnf install -y kitty
-    elif command -v pacman  >/dev/null 2>&1; then sudo pacman -S --needed --noconfirm kitty
-    elif command -v zypper  >/dev/null 2>&1; then sudo zypper --non-interactive install kitty
-    elif command -v apk     >/dev/null 2>&1; then sudo apk add kitty
-    elif command -v xbps-install >/dev/null 2>&1; then sudo xbps-install -y kitty
+    echo "[!] kitty is not installed; installing it with the system package manager (asks for the administrator password)"
+    if   command -v apt-get >/dev/null 2>&1; then as_root apt-get install -y kitty
+    elif command -v dnf     >/dev/null 2>&1; then as_root dnf install -y kitty
+    elif command -v pacman  >/dev/null 2>&1; then as_root pacman -S --needed --noconfirm kitty
+    elif command -v zypper  >/dev/null 2>&1; then as_root zypper --non-interactive install kitty
+    elif command -v apk     >/dev/null 2>&1; then as_root apk add kitty
+    elif command -v xbps-install >/dev/null 2>&1; then as_root xbps-install -y kitty
     else echo "[-] Unknown package manager: install 'kitty' manually and re-run."; return 1
     fi
 }

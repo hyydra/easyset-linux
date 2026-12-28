@@ -90,7 +90,7 @@ easyset --me-update    # stage, verify, then reboot only after you type REBOOT
 easyset --me-update    # again after the reboot: old and new version, fwupd history on failure
 ```
 
-Run as your normal user; the root steps ask for your password with `sudo`. From a git checkout use `./install.sh --me-check` / `--me-update`.
+Run as your normal user; the root steps ask for your password in the polkit window (or with `sudo` when there is no graphical session). From a git checkout use `./install.sh --me-check` / `--me-update`.
 
 **Before staging** (any `STOP` cancels, nothing is changed): ThinkPad X280, charger connected, battery at least 30%, booted in UEFI mode, EFI partition mounted with at least 32 MB free, no unconfirmed easyset changes (the boot guard must not mistake the firmware reboot for a failed boot), and an ME update offered by LVFS. Warnings only: Secure Boot without fwupd's signed UEFI updater (`sudo apt install fwupd-signed`), a hidden GRUB menu.
 

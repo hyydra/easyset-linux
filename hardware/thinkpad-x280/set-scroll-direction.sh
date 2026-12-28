@@ -5,10 +5,12 @@
 #   toggle       flip the current direction
 # Applies immediately in the running session (xinput/synclient, no root) and, if the
 # system synaptics config from setup-touchpad-split.sh is installed, also persists it
-# for the next login (needs sudo; the file is snapshotted first, undo: easylinux --rollback).
+# for the next login (asks for the administrator password; the file is snapshotted first, undo: easylinux --rollback).
 set -euo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+# shellcheck source=../../safety/as-root.sh
+source "$(dirname "$SELF")/../../safety/as-root.sh"
 IFS=: read -ra CONFS <<< "${EASYLINUX_SCROLL_CONFS:-/etc/X11/xorg.conf.d/70-synaptics.conf:/etc/X11/xorg.conf.d/99-synaptics-custom.conf}"
 
 current_direction() {
@@ -79,7 +81,7 @@ for conf in "${CONFS[@]}"; do
         if grep -q 'Option "VertScrollDelta" "-' "$conf"; then in_conf=natural; else in_conf=traditional; fi
         if [ "$in_conf" = "$want" ]; then
             echo "[✓] The X config already says '$want': nothing to persist."
-        elif [ "$(id -u)" -eq 0 ]; then persist "$want"; else sudo bash "$SELF" --persist-only "$want"; fi
+        elif [ "$(id -u)" -eq 0 ]; then persist "$want"; else as_root bash "$SELF" --persist-only "$want"; fi
         break
     fi
 done
