@@ -20,9 +20,13 @@ echo "-- symbolic icons keep their outline when GTK recolors them"
 assert_contains "$D/system-reboot-symbolic.svg" 'style="fill:none !important;stroke:#ffffff !important"' "outline stays an outline"
 assert_contains "desktop/theme/easylinux-theme" "reload_icon_users" "a mode switch reloads programs that cache icons"
 
+assert_contains "$D/window-close-symbolic.svg" 'class="transparent-fill foreground-stroke"' "GTK 4 draws the close button's lines"
+assert_contains "$D/battery-level-50-symbolic.svg" 'class="foreground-fill"' "solid parts stay solid in GTK 4"
+if grep -l "<mask" "$D"/*-symbolic.svg > "$SB/masks"; then bad "symbolic icons with a mask (GTK 4 recolors it): $(wc -l < "$SB/masks")"; else ok "no symbolic icon uses a mask"; fi
+
 echo "-- restart-required / updates icon is its own, not the power symbol"
-assert_contains "$D/system-reboot-symbolic.svg" '<mask id="badge">' "restart notifier has the dot badge"
-assert_contains "$D/software-update-available-symbolic.svg" '<mask id="badge">' "updates icon has the dot badge"
+assert_contains "$D/system-reboot-symbolic.svg" '<clipPath id="badge">' "restart notifier has the dot badge"
+assert_contains "$D/software-update-available-symbolic.svg" '<clipPath id="badge">' "updates icon has the dot badge"
 assert_lacks "$D/system-reboot.svg" '<mask id="badge">' "menu restart stays plain"
 
 echo "-- folders carry the thin 45-degree hatch"
@@ -31,7 +35,7 @@ for n in folder folder-download folder-recent; do assert_contains "$D/$n.svg" '<
 echo "-- charging bolt is solid and cuts a gap into the battery"
 assert_contains "$D/battery-good-charging.svg" '<mask id="gap">' "bolt has a knock-out mask"
 assert_contains "$D/battery-good-charging.svg" 'fill="#ffffff" stroke="#ffffff" stroke-width=".6"' "bolt is filled with the ink"
-assert_contains "$D/battery-level-60-charging-symbolic.svg" '<mask id="gap">' "symbolic charging icon too"
+assert_contains "$D/battery-level-60-charging-symbolic.svg" '<clipPath id="gap">' "symbolic charging icon too"
 
 echo "-- weather panel theme"
 assert_file "$OUT/weather/theme.info" "theme.info is written"

@@ -377,12 +377,34 @@ def render_png(svg_text, out_path, size):
 SHAPES = re.compile(r'<(/?)(svg|g|mask|clipPath|defs|path|rect|circle|ellipse|polygon|polyline|line)\b([^<>]*?)(/?)>')
 
 
+# The outlines that the masks above cut out, widened by the gap. GTK 4.22 paints everything inside a
+# <mask> in the icon color too, which leaves the icon half faded; a clip path has no color to change.
+CUTOUTS = {
+    "gap": "M14.09 4.73A1.3 1.3 0 0 0 11.73 3.85L6.13 11.85A1.3 1.3 0 0 0 7.2 13.9L9.54 13.9L8.91 19.25"
+           "A1.3 1.3 0 0 0 11.27 20.14L17.27 11.54A1.3 1.3 0 0 0 16.2 9.5L13.63 9.5z",
+    "badge": "M13.6 19a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0-10.8 0z",
+    "cg": "M9.65 18.63A4.52 4.52 0 0 1 8.14 9.84A5.69 5.69 0 0 1 18.52 9.2A4.8 4.8 0 0 1 17.06 18.63z",
+}
+
+
+def masks_to_clips(text):
+    """Replace the known knock-out masks by clip paths of the same shape."""
+    for name, outline in CUTOUTS.items():
+        text = re.sub(r'<mask id="%s">.*?</mask>' % name,
+                      '<clipPath id="%s"><path clip-rule="evenodd" d="M0 0h24v24H0z%s"/></clipPath>' % (name, outline),
+                      text, flags=re.S)
+        text = text.replace('mask="url(#%s)"' % name, 'clip-path="url(#%s)"' % name)
+    return text
+
+
 def keep_fill(text):
     """Make a symbolic icon survive GTK's recoloring.
 
     For *-symbolic icons GTK forces a fill and "stroke: none" (!important) onto the shapes, which
     turns outline icons into solid blobs. An inline !important style wins over that, so state each
     shape's intended fill and stroke (its own, or inherited from its group) on the shape itself.
+    GTK 4.22 draws symbolic icons itself and ignores that style: it fills every shape and drops the
+    strokes, unless the shape has the classes transparent-fill and foreground-stroke.
     """
     stack = [("#000000", "none")]
 
@@ -403,9 +425,13 @@ def keep_fill(text):
             return m.group(0)
         if "style=" in attrs:
             return m.group(0)
-        return '<%s%s style="fill:%s !important;stroke:%s !important"%s>' % (tag, attrs, fill, stroke, selfclosing)
+        classes = "transparent-fill" if fill == "none" else "foreground-fill"
+        if stroke != "none":
+            classes += " foreground-stroke"
+        return '<%s%s class="%s" style="fill:%s !important;stroke:%s !important"%s>' % (
+            tag, attrs, classes, fill, stroke, selfclosing)
 
-    return SHAPES.sub(one, text)
+    return SHAPES.sub(one, masks_to_clips(text))
 
 
 def protect_symbolic(out):
