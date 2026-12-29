@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build and install the phone widgets (WireGuard switch, Wi-Fi debugging switch, iPhone-style mute switch).
+# Build and install the phone widgets (Wi-Fi debugging switch, iPhone-style mute switch).
 #
-#   build.sh [--tunnel NAME] [--no-install]
+#   build.sh [--no-install]
 #
 # Needs only packages from the distribution archive:
 #   sudo apt install default-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
@@ -13,14 +13,12 @@ ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.ja
 OUT="${OUT:-$SCRIPT_DIR/build}"
 KEYSTORE="${KEYSTORE:-$HOME/.config/easylinux/widgets.keystore}"
 PKG=hu.easylinux.widgets
-TUNNEL=wg0
 INSTALL=1
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --tunnel) TUNNEL="$2"; shift 2 ;;
         --no-install) INSTALL=0; shift ;;
-        *) echo "usage: build.sh [--tunnel NAME] [--no-install]" >&2; exit 2 ;;
+        *) echo "usage: build.sh [--no-install]" >&2; exit 2 ;;
     esac
 done
 
@@ -33,11 +31,10 @@ done
 [ -n "$DX" ] || { echo "[x] missing: dx (apt install dalvik-exchange)" >&2; exit 1; }
 [ -f "$ANDROID_JAR" ] || { echo "[x] missing: $ANDROID_JAR (apt install android-sdk-platform-23)" >&2; exit 1; }
 
-echo "==> Building the widgets (tunnel name: $TUNNEL)"
+echo "==> Building the widgets"
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/obj" "$OUT/res"
 cp -r "$SCRIPT_DIR/res/." "$OUT/res/"
-sed -i "s|<string name=\"tunnel\">[^<]*</string>|<string name=\"tunnel\">$TUNNEL</string>|" "$OUT/res/values/strings.xml"
 
 aapt package -f -m -J "$OUT/gen" -M "$SCRIPT_DIR/AndroidManifest.xml" -S "$OUT/res" -I "$ANDROID_JAR"
 javac -nowarn --release 8 -classpath "$ANDROID_JAR" -d "$OUT/obj" \
@@ -64,9 +61,6 @@ command -v adb >/dev/null 2>&1 || { echo "[x] adb not found: copy the APK to the
 adb get-state >/dev/null 2>&1 || { echo "[x] no phone on adb (USB cable, USB debugging allowed)" >&2; exit 1; }
 
 adb install -r "$OUT/easylinux-widgets.apk"
-# The WireGuard app only obeys apps that hold its CONTROL_TUNNELS permission.
-adb shell pm grant "$PKG" com.wireguard.android.permission.CONTROL_TUNNELS \
-    || echo "[!] could not grant CONTROL_TUNNELS (is the WireGuard app installed?)"
 # Switching Wireless debugging needs WRITE_SECURE_SETTINGS, which only adb can grant.
 adb shell pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS \
     || echo "[!] could not grant WRITE_SECURE_SETTINGS: the Wi-Fi debugging switch will not work"
@@ -74,4 +68,3 @@ adb shell pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS \
 adb shell cmd notification allow_dnd "$PKG" \
     || echo "[!] could not grant Do Not Disturb access: the mute switch will only vibrate"
 echo "[✓] Installed. Long-press the home screen > Widgets > easylinux widgets."
-echo "    In the WireGuard app turn on: menu > Settings > Allow remote control apps."
