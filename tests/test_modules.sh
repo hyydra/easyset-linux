@@ -481,6 +481,11 @@ assert_eq "$(find "$SB/mi/icons" -maxdepth 1 -name '*.new' -o -maxdepth 1 -name 
 par="$(for _ in 1 2 3 4 5 6 7 8; do XDG_CONFIG_HOME="$SB/parconf" XDG_DATA_HOME="$SB/mi" ES_NO_RESTART=1 sh desktop/theme/easylinux-theme refresh 2>&1 & done; wait)"
 case "$par" in *"cannot stat"*) bad "theme refreshes at once do not take each other's files" ;; *) ok "theme refreshes at once do not take each other's files" ;; esac
 assert_eq "$(grep -c EASYSET_ACCENT_BEGIN "$SB/parconf/gtk-3.0/gtk.css")" 1 "and the accent is written once"
+assert_eq "$(grep -c EASYSET_BUTTONS_BEGIN "$SB/parconf/gtk-3.0/gtk.css")" 1 "and the square window buttons too"
+assert_contains "$SB/parconf/gtk-4.0/gtk.css" "windowcontrols > button > image { border-radius: 4px; }" "GTK 4 window buttons are square"
+before="$(wc -l < "$SB/parconf/gtk-4.0/gtk.css")"
+XDG_CONFIG_HOME="$SB/parconf" XDG_DATA_HOME="$SB/mi" ES_NO_RESTART=1 sh desktop/theme/easylinux-theme refresh >/dev/null 2>&1
+assert_eq "$(wc -l < "$SB/parconf/gtk-4.0/gtk.css")" "$before" "a refresh does not make the file longer"
 for n in scalable/battery-full-charging scalable/battery-low scalable/xfce4-battery-ok-charging status/symbolic/battery-level-50-symbolic scalable/user-home scalable/user-trash scalable/drive-harddisk scalable/drive-removable-media scalable/easylinux-update; do assert_file "$D/$n.svg" "icon $n"; done
 for n in mintreport mintupdate mintupdate-updates-available mintupdate-up-to-date mintupdate-checking mintupdate-installing mintupdate-error mintupdate-type-kernel; do assert_file "$D/scalable/$n-symbolic.svg" "symbolic $n"; done
 assert_contains "$D/index.theme" "Inherits=elementary,hicolor" "overlay inherits the main icon theme (only adds icons)"

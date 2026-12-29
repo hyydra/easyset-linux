@@ -212,9 +212,20 @@ write_gtk_css() {   # $1 = file $2 = accent hex or empty
     mkdir -p "$(dirname "$f")"
     begin="/* EASYSET_ACCENT_BEGIN */"
     end="/* EASYSET_ACCENT_END */"
-    block=""
+    # square window buttons. GTK 4 rounds the icon's background; Yaru for GTK 3 paints the circle as a
+    # gradient, so there the background itself is replaced.
+    case "$f" in
+        */gtk-4.0/*) buttons="windowcontrols > button, windowcontrols > button > image { border-radius: 4px; }" ;;
+        *) buttons="button.titlebutton:not(.appmenu) { border: none; border-radius: 4px; padding: 4px; margin: 0 4px; background-image: none; background-color: alpha(currentColor, 0.1); }
+button.titlebutton:not(.appmenu):hover { background-color: alpha(currentColor, 0.15); }
+button.titlebutton:not(.appmenu):active { background-color: alpha(currentColor, 0.3); }" ;;
+    esac
+    block="/* EASYSET_BUTTONS_BEGIN */
+$buttons
+/* EASYSET_BUTTONS_END */"
     if [ -n "$accent" ]; then
-        block="$begin
+        block="$block
+$begin
 @define-color accent_bg_color ${accent};
 @define-color accent_fg_color #ffffff;
 @define-color accent_color ${accent};
@@ -223,13 +234,13 @@ write_gtk_css() {   # $1 = file $2 = accent hex or empty
 selection { background-color: ${accent}; color: #ffffff; }
 $end"
     fi
-    [ -f "$f" ] || [ -n "$block" ] || return 0
     # write the whole file aside and swap it in, so that runs at the same time cannot mix
     tmp="$f.easylinux.$$.tmp"
     {
-        # everything but the old managed block
-        [ ! -f "$f" ] || awk -v b="$begin" -v e="$end" 'BEGIN{skip=0} index($0,b){skip=1;next} index($0,e){skip=0;next} !skip{print}' "$f"
-        [ -z "$block" ] || printf '\n%s\n' "$block"
+        # everything but the old managed blocks and the empty lines before them, which piled up on every run
+        [ ! -f "$f" ] || awk '/EASYSET_(ACCENT|BUTTONS)_BEGIN/{skip=1;next} /EASYSET_(ACCENT|BUTTONS)_END/{skip=0;next}
+            skip{next} /^[ \t]*$/{gap++;next} {while(gap>0){print "";gap--} print}' "$f"
+        printf '\n%s\n' "$block"
     } > "$tmp"
     mv "$tmp" "$f"
 }
