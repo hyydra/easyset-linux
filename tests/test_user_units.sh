@@ -62,6 +62,7 @@ elif [ "${set_:-}" = 1 ]; then echo "$v" > "$f"; echo "$p $v" >> "$XFDB/log"
 else cat "$f" 2>/dev/null; fi
 EOF
 bash -c 'exec -a xfce4-panel sleep 60' & PANEL=$!; export PANEL
+sleep 1.1   # ps gives the panel's age in whole seconds: the mark must not fall in the same one
 printf '#!/bin/sh\ncase "$*" in *"-x xfce4-panel"*) echo "$PANEL" ;; *libsystray*) echo 77 ;; *) exit 1 ;; esac\n' > "$SB/bin/pgrep"
 printf '#!/bin/sh\necho "$*" >> "%s/panel-calls"\n' "$SB" > "$SB/bin/xfce4-panel"
 chmod +x "$SB"/bin/*
