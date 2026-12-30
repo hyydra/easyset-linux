@@ -91,6 +91,7 @@ if [ "$(id -u)" -eq 0 ]; then echo "  skip --system dispatch (running as root wo
     assert_contains "$SB/out" "harden-boot.sh" "--system hardens the boot everywhere"
     assert_contains "$SB/out" "fix-system-errors.sh" "--system applies ThinkPad fixes on an X280"
     assert_contains "$SB/out" "setup-touchpad-split.sh" "--system applies the touchpad split on an X280"
+    assert_contains "$SB/out" "setup-fingerprint-resume.sh" "--system fixes the fingerprint reader on an X280"
     assert_contains "$SB/out" "Thunderbolt firmware" "--system checks the Thunderbolt firmware on an X280"
     echo "ThinkPad T14" > "$SB/dmi"
     EASYLINUX_DMI_FILE="$SB/dmi" PATH="$SB/bin:$PATH" bash install.sh --system > "$SB/out" 2>&1

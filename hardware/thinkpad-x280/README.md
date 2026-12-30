@@ -28,6 +28,16 @@ Usage:
 sudo ./setup-touchpad-split.sh
 ```
 
+#### 3. Fingerprint Reader After Sleep (`setup-fingerprint-resume.sh`)
+Only when the `python3-validity` driver (with `open-fprintd`) is already installed; easyset does not install it.
+- **Measured (2026-12-27):** on wake-up the reader (`06cb:009a`) disconnects and returns as a new USB device. The driver opens it only when it starts, so its resume step failed with `No such device` after each of 12 wake-ups, and the reader stayed dead until the driver was restarted.
+- **Fix:** a drop-in makes `open-fprintd-resume.service` restart the driver instead.
+
+Usage:
+```bash
+sudo ./setup-fingerprint-resume.sh
+```
+
 ## Known issue: charging stops / charger not detected (Thunderbolt firmware)
 
 Charging stops now and then or entirely, with any charger and cable. The power-button LED blinks on plug-in; the OS does not see the charger, or sees it for 1-2 s and loses it again.

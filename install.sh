@@ -70,6 +70,7 @@ apply_system() {
     if is_thinkpad_x280; then
         step "ThinkPad X280 fixes" as_root bash "$ROOT_DIR/hardware/thinkpad-x280/fix-system-errors.sh"
         step "ThinkPad X280 touchpad split" as_root bash "$ROOT_DIR/hardware/thinkpad-x280/setup-touchpad-split.sh"
+        step "ThinkPad X280 fingerprint reader after sleep" as_root bash "$ROOT_DIR/hardware/thinkpad-x280/setup-fingerprint-resume.sh"
         step "ThinkPad X280 Thunderbolt firmware check" bash "$ROOT_DIR/hardware/thinkpad-x280/check-thunderbolt-firmware.sh"
     else
         echo "[skip] Not a ThinkPad X280: hardware fixes not applied"
