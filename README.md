@@ -173,9 +173,9 @@ On install it applies the system settings (`easyset --system`: GRUB + rollback/b
 
 ### Automatic updates (apt repo)
 
-A signed apt repo is published to GitHub Pages on every release (`.github/workflows/apt-repo.yml`). **The package looks after itself:** installing it, also from a downloaded `.deb`, adds this repo and its key and starts `easyset-update.timer`, which installs a newer easyset once a day (only easyset, nothing else on the system). The system settings are applied right away with the safety net armed, the per-user ones at the next login; a notification says when to log out and in. This means that every published release reaches every machine without a question.
+A signed apt repo is published to GitHub Pages on every release (`.github/workflows/apt-repo.yml`). **The package looks after itself:** installing it, also from a downloaded `.deb`, adds this repo and its key and starts `easyset-update.timer`, which installs a newer easyset once a day (only easyset, nothing else on the system; a failed try, for example right after sleep, is repeated a few minutes later). The system settings are applied right away with the safety net armed, the per-user ones at the next login; a notification says when to log out and in. This means that every published release reaches every machine without a question.
 
-To turn it off, add `AUTO_UPDATE=0` to `/etc/easyset/easyset.conf` and run `sudo systemctl disable --now easyset-update.timer`. Removing the package removes the timer and the repo it added; a repo you added yourself is left alone. A version before 0.4.11 that was not installed from the repo needs one last update by hand (below).
+To turn it off, add `AUTO_UPDATE=0` to `/etc/easyset/easyset.conf` and run `sudo systemctl disable --now easyset-update.timer`. Removing the package removes the timer and the repo it added; a repo you added yourself is left alone. A version before 0.4.11 that was not installed from the repo needs one last update by hand (below). So may 0.4.11 to 0.4.14 on a computer that sleeps at night: their daily update could fail right after wake-up.
 
 Add the repo (signed, once `public.key` is published):
 ```bash

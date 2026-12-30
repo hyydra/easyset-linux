@@ -16,6 +16,17 @@ au run
 assert_contains "$SB/log" "sourcelist=$LIST -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 update" "only the easyset repo is refreshed"
 assert_contains "$SB/log" "force-confold install --only-upgrade easyset" "only easyset is upgraded, the user's config files stay"
 
+assert_contains "$SB/log" "APT::Update::Error-Mode=any" "a failed download is an error, not a warning"
+printf '#!/bin/sh\necho "apt-get $*" >> "%s/log"\nexit 100\n' "$SB" > "$SB/bin/apt-get"
+rc=0; au run || rc=$?
+assert_eq "$rc" 100 "no network: the run fails, so that systemd tries again"
+assert_lacks "$SB/log" "install" "and nothing is installed"
+printf '#!/bin/sh\necho "apt-get $*" >> "%s/log"\n' "$SB" > "$SB/bin/apt-get"
+UNIT="$TEST_ROOT/packaging/debian/easyset-update.service"
+assert_contains "$UNIT" "Restart=on-failure" "a run that fails right after sleep is tried again"
+assert_contains "$UNIT" "RestartSec=5min" "a few minutes later"
+assert_contains "$UNIT" "StartLimitBurst=12" "but not forever"
+
 echo "-- a repo that the user added by hand"
 rm -f "$LIST"; HAND="$ES_ROOT/etc/apt/sources.list.d/easyset.list"
 echo "deb [signed-by=/usr/share/keyrings/easyset.gpg] https://hyydra.github.io/easyset-linux stable main" > "$HAND"

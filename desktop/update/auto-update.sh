@@ -49,8 +49,9 @@ run() {
     src="$(source_file)"
     [ -n "$src" ] || { echo "the easyset apt repo is not configured"; return 0; }
     # look only at our own repo: the others are the system's business
+    # Error-Mode=any: without network apt only warns, but the service has to know that it must try again
     case "$src" in
-        *.list) apt-get "${opts[@]}" -o Dir::Etc::sourcelist="$src" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 update ;;
+        *.list) apt-get "${opts[@]}" -o APT::Update::Error-Mode=any -o Dir::Etc::sourcelist="$src" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 update ;;
         *)      apt-get "${opts[@]}" update ;;
     esac
     # keep the user's own version of a config file: nobody is there to answer the question
