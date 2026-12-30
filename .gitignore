@@ -2,3 +2,4 @@ dist/
 *.deb
 *.tar.gz
 apt-repo/
+__pycache__/
