@@ -38,6 +38,7 @@ apply_user() {
     if command -v xfce4-panel >/dev/null 2>&1 && command -v xfconf-query >/dev/null 2>&1; then
         step "XFCE panel watchdog" bash "$ROOT_DIR/desktop/xfce-panel-watchdog/install.sh"
         step "Global keyboard layout" bash "$ROOT_DIR/desktop/xfce-global-keyboard/set-global-keyboard.sh"
+        step "Left Shift+Alt switches the layout" bash "$ROOT_DIR/desktop/xfce-global-keyboard/layout-shortcut.sh"
         step "Keyboard layout indicator" bash "$ROOT_DIR/desktop/xfce-global-keyboard/layout-indicator.sh"
     else
         echo "[skip] XFCE not found: panel watchdog and global keyboard layout"
@@ -48,6 +49,7 @@ apply_user() {
         step "Panel look" bash "$ROOT_DIR/desktop/theme/panel-look.sh"
         step "Desktop layout" bash "$ROOT_DIR/desktop/theme/desktop-layout.sh"
         step "Start menu (Win11-style)" bash "$ROOT_DIR/desktop/theme/start-menu/install.sh"
+        step "Quiet system updates" bash "$ROOT_DIR/desktop/auto-updates/quiet-updates.sh"
         step "easylinux update check" bash "$ROOT_DIR/desktop/update/install.sh"
     fi
     if is_thinkpad_x280; then
@@ -65,6 +67,7 @@ apply_system() {
     step "Boot hardening (GRUB guard, rollback)" as_root bash "$ROOT_DIR/safety/harden-boot.sh"
     step "Suspend keys (logind)" as_root bash "$ROOT_DIR/desktop/suspend-keys/setup-system.sh"
     step "XFCE base desktop" as_root bash "$ROOT_DIR/desktop/xfce-base/setup-xfce.sh"
+    step "Automatic updates of the distribution" as_root bash "$ROOT_DIR/desktop/auto-updates/setup-system.sh" --distro
     step "Password keyring" as_root bash "$ROOT_DIR/desktop/keyring/setup-keyring.sh"
     step "Keyboard backlight at boot and wake-up" as_root bash "$ROOT_DIR/desktop/kbd-backlight/setup-boot.sh"
     if is_thinkpad_x280; then
@@ -166,6 +169,7 @@ else
             ;;
         --keyboard)
             bash "$ROOT_DIR/desktop/xfce-global-keyboard/set-global-keyboard.sh"
+            bash "$ROOT_DIR/desktop/xfce-global-keyboard/layout-shortcut.sh"
             bash "$ROOT_DIR/desktop/xfce-global-keyboard/layout-indicator.sh"
             ;;
         --clipboard)
@@ -234,6 +238,7 @@ else
         --auto-updates)   # opt-in: unattended-upgrades incl. third-party repos, and a daily Flatpak update
             as_root bash "$ROOT_DIR/desktop/auto-updates/setup-system.sh"
             bash "$ROOT_DIR/desktop/auto-updates/install.sh"
+            if command -v xfconf-query >/dev/null 2>&1; then bash "$ROOT_DIR/desktop/auto-updates/quiet-updates.sh"; fi
             ;;
         --scroll)
             shift

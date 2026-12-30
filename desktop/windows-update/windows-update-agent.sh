@@ -16,9 +16,8 @@ case "${1:-}" in
     --check-boot)       exec python3 -B "$DIR/windows_update_core.py" --check-boot ;;
     --now)              open_window ;;
     --sleep-and-update) open_window --then-sleep ;;
-    --listen)           exec "$DIR/windows-update-listener.py" ;;
     *)
-        echo "Usage: $0 {--now | --listen | --sleep-and-update | --check-boot}"
+        echo "Usage: $0 {--now | --sleep-and-update | --check-boot}"
         exit 1
         ;;
 esac

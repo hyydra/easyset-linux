@@ -1,13 +1,11 @@
 [Unit]
-Description=easyset update manager (offers updates after wake-up or lid open)
+Description=easyset update manager (reports how the last update ended, after a restart)
 After=graphical-session.target
 
 [Service]
-Type=simple
-ExecStart=%h/.local/bin/windows-update-listener.py
-Restart=always
-RestartSec=5
-# Stopping the listener must not kill an update window that is installing packages.
+Type=oneshot
+ExecStart=%h/.local/bin/windows-update-agent.sh --check-boot
+# Stopping this must not kill an update window that is installing packages.
 KillMode=process
 
 [Install]

@@ -58,7 +58,6 @@ reset()
 check("plan lists only packages to install", c.plan() == ["foo", "linux-image-x"])
 check("plan needs no root", "pkexec" not in calls())
 reset(SIM_RC="100"); check("failed simulation is an error, not 'up to date'", type(error(c.plan)) is c.UpdateError)
-check("failed background check does not prompt", c.should_prompt() is False)
 reset(); c.refresh()
 check("refresh uses pkexec and strict errors", "pkexec" in calls() and "Error-Mode=any" in calls())
 reset(PKEXEC_RC="100"); check("failed refresh is an error, not 'up to date'", type(error(c.refresh)) is c.UpdateError)
@@ -105,11 +104,6 @@ check("old record is closed without a false alarm", c.load_state()["status"] == 
 open(c.STATE_FILE, "w").write("{broken"); c.check_boot()
 check("damaged state file is ignored", c.load_state() == {})
 
-check("prompts when updates are known", c.should_prompt() is True)
-c.mark_prompted()
-check("does not prompt twice in a day", c.should_prompt() is False)
-check("prompts again after a day", c.should_prompt(time.time() + c.PROMPT_INTERVAL + 5) is True)
-check("a clock set back does not block prompts", c.should_prompt(time.time() - 9999) is True)
 open(os.environ["CALLS"] + ".script", "w").write(c.INSTALL_SCRIPT)
 print("END")
 PY
@@ -144,8 +138,8 @@ for f in "$U"/*; do
     esac
 done
 assert_lacks "$U/windows-update-gui.py" "sudo" "window does not use sudo"
-assert_lacks "$U/windows-update-listener.py" "systemctl" "listener cannot restart or suspend"
-assert_contains "$U/windows-update-agent.service" "KillMode=process" "stopping the listener does not kill an update"
+assert_no_file "$U/windows-update-listener.py" "nothing opens the window by itself"
+assert_contains "$U/windows-update-agent.service" "KillMode=process" "stopping the service does not kill an update"
 env -u DISPLAY -u WAYLAND_DISPLAY bash "$U/windows-update-agent.sh" --now >/dev/null 2>&1
 assert_eq "$?" 1 "without a desktop nothing is installed"
 finish

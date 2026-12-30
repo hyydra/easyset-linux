@@ -6,15 +6,19 @@ This prints the current layout in capitals ("HU") in the normal panel font, and 
 the next layout when clicked.
     easylinux-layout [PLUGIN]       genmon output (text, tooltip, click action)
     easylinux-layout next [PLUGIN]  switch to the next layout
+    easylinux-layout watch PLUGIN   redraw when the layout changes (Shift+Alt); started by the first form
 PLUGIN is the genmon plugin's name (e.g. genmon-19); with it the indicator redraws at once.
 """
 import ctypes
 import ctypes.util
+import fcntl
 import os
 import subprocess
 import sys
 
 XKB_USE_CORE_KBD = 0x100
+XKB_STATE_NOTIFY = 2
+XKB_GROUP_STATE_MASK = 1 << 4
 
 
 class XkbState(ctypes.Structure):
@@ -35,7 +39,48 @@ def layouts():
     return []
 
 
+def refresh(plugin):
+    subprocess.run(["xfce4-panel", f"--plugin-event={plugin}:refresh:bool:true"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def lock_watcher(plugin):
+    """The lock of the one watcher per plugin and screen, or None if it is already running."""
+    folder = os.environ.get("XDG_RUNTIME_DIR")
+    if not folder:
+        return None
+    screen = os.environ.get("DISPLAY", "").replace("/", "_")
+    try:
+        lock = open(os.path.join(folder, f"easylinux-layout{screen}-{plugin}.lock"), "w")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return lock
+    except OSError:
+        return None
+
+
+def start_watcher(plugin):
+    lock = lock_watcher(plugin)
+    if lock:
+        lock.close()
+        subprocess.Popen([os.path.abspath(sys.argv[0]), "watch", plugin], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def watch(x11, display, plugin):
+    """Wait for layout changes; the X server ends this with the session."""
+    lock = lock_watcher(plugin)
+    if not lock:
+        return
+    x11.XkbSelectEventDetails(ctypes.c_void_p(display), XKB_USE_CORE_KBD, XKB_STATE_NOTIFY,
+                              ctypes.c_ulong(XKB_GROUP_STATE_MASK), ctypes.c_ulong(XKB_GROUP_STATE_MASK))
+    event = (ctypes.c_long * 24)()   # XEvent
+    while True:
+        x11.XNextEvent(ctypes.c_void_p(display), ctypes.byref(event))
+        refresh(plugin)
+
+
 def main():
+    args = sys.argv[1:]
     names = layouts()
     x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
     x11.XOpenDisplay.restype = ctypes.c_void_p
@@ -43,11 +88,14 @@ def main():
     if not display or not names:
         print("<txt>?</txt><tool>No X display or no keyboard layouts</tool>")
         return
+    if args[:1] == ["watch"]:
+        if len(args) > 1:
+            watch(x11, display, args[1])
+        return
     state = XkbState()
     x11.XkbGetState(ctypes.c_void_p(display), XKB_USE_CORE_KBD, ctypes.byref(state))
     group = state.group if state.group < len(names) else 0
 
-    args = sys.argv[1:]
     switch = bool(args) and args[0] == "next"
     if switch:
         args = args[1:]
@@ -57,14 +105,15 @@ def main():
         x11.XkbLockGroup(ctypes.c_void_p(display), XKB_USE_CORE_KBD, (group + 1) % len(names))
         x11.XFlush(ctypes.c_void_p(display))
         if plugin:  # redraw the indicator right away instead of at the next update
-            subprocess.run(["xfce4-panel", f"--plugin-event={plugin}:refresh:bool:true"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            refresh(plugin)
         return
 
+    if plugin:
+        start_watcher(plugin)
     code = names[group].upper()
     others = ", ".join(n.upper() for n in names)
     me = os.path.abspath(sys.argv[0])
-    print(f"<txt>{code}</txt><tool>Keyboard layout: {code} ({others}) - click to switch</tool>"
+    print(f"<txt>{code}</txt><tool>Keyboard layout: {code} ({others}) - click or left Shift+Alt to switch</tool>"
           f"<txtclick>{me} next {plugin}</txtclick>")
     x11.XCloseDisplay(ctypes.c_void_p(display))
 

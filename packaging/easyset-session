@@ -13,6 +13,12 @@ export XDG_CACHE_HOME="$PROFILE/cache"
 export XDG_STATE_HOME="$PROFILE/state"
 export EASYSET_SESSION=1
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+# dconf's writer is started by systemd --user, which does not know this profile: it saves to ~/.config,
+# while programs here would read the profile. Without this link no program ever sees a setting it saved
+# (the update notifier, for one, forgot that it had just opened its window and opened it again).
+if [ ! -e "$XDG_CONFIG_HOME/dconf" ] && [ ! -L "$XDG_CONFIG_HOME/dconf" ]; then
+    mkdir -p -m 700 "$HOME/.config/dconf" && ln -s "$HOME/.config/dconf" "$XDG_CONFIG_HOME/dconf" || true
+fi
 # systemd --user started before this script: tell it which session this is, for the units that only
 # belong here (easyset-user-setup takes it back in the plain Xfce session)
 systemctl --user import-environment EASYSET_SESSION >/dev/null 2>&1 || true

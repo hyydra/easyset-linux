@@ -17,11 +17,9 @@ import time
 DATA_DIR = os.environ.get("EASYLINUX_UPDATE_DIR") or os.path.expanduser("~/.local/share")
 STATE_FILE = os.path.join(DATA_DIR, "windows-update-state.json")
 LOG_FILE = os.path.join(DATA_DIR, "windows-update.log")
-PROMPT_FILE = os.path.join(DATA_DIR, "windows-update-last-prompt")
 REBOOT_FILE = os.environ.get("EASYLINUX_REBOOT_FILE", "/var/run/reboot-required")
 BOOT_DIR = os.environ.get("EASYLINUX_BOOT_DIR", "/boot")
 BOOT_ID_FILE = os.environ.get("EASYLINUX_BOOT_ID_FILE", "/proc/sys/kernel/random/boot_id")
-PROMPT_INTERVAL = 24 * 3600
 
 # Error-Mode=any: without it apt-get reports success even if a download failed.
 REFRESH_CMD = ["/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=60",
@@ -229,28 +227,6 @@ def check_boot():
         save_state(**dict(state, status="COMPLETED"))
         log(f"Restart after the update confirmed. Kernel: {running}")
         notify("Update complete", f"Your computer restarted after the update. Kernel: {running}")
-
-
-def should_prompt(now=None):
-    """True if updates are known and the user has not been asked in the last day."""
-    now = time.time() if now is None else now
-    try:
-        if 0 <= now - os.path.getmtime(PROMPT_FILE) < PROMPT_INTERVAL:
-            return False
-    except OSError:
-        pass
-    try:
-        return bool(plan())
-    except UpdateError as e:
-        log(f"Background check failed: {e}")
-        return False
-
-
-def mark_prompted():
-    os.makedirs(DATA_DIR, exist_ok=True)
-    with open(PROMPT_FILE, "w", encoding="utf-8"):
-        pass
-    os.utime(PROMPT_FILE)
 
 
 if __name__ == "__main__":

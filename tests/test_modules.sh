@@ -66,10 +66,11 @@ assert_file "$SB/cfg/kitty/easylinux.conf" "config is still written, ready for l
 
 echo "-- windows-update module"
 W_BIN="$SB/wbin"; W_DESK="$SB/wdesk"; W_SYS="$SB/wsys"
+mkdir -p "$W_BIN"; touch "$W_BIN/windows-update-listener.py"
 EASYLINUX_TEST=1 EASYLINUX_BIN_DIR="$W_BIN" EASYLINUX_DESKTOP_DIR="$W_DESK" EASYLINUX_SYSTEMD_USER_DIR="$W_SYS" bash desktop/windows-update/install.sh >/dev/null 2>&1
 assert_file "$W_BIN/windows-update-gui.py" "gui binary installed"
 assert_file "$W_BIN/windows_update_core.py" "update logic installed"
-assert_file "$W_BIN/windows-update-listener.py" "listener binary installed"
+assert_no_file "$W_BIN/windows-update-listener.py" "the old listener, which opened the window, is removed"
 assert_file "$W_BIN/windows-update-agent.sh" "agent binary installed"
 assert_file "$W_DESK/windows-update.desktop" "desktop entry installed"
 assert_contains "$W_DESK/windows-update.desktop" "Icon=easylinux-update" "desktop entry uses our own update icon"
@@ -325,6 +326,27 @@ rm -f "$GS"; IBUS_ENGINES="['xkb:us::eng']" PATH="$SB/noibus" "$SB/noibus/bash" 
 assert_no_file "$GS" "without IBus installed the IBus step does nothing"
 assert_lacks "$SB/out" "IBus" "and does not mention IBus"
 unset GS IBUS_ENGINES; rm -f "$SB/bin/gsettings"
+
+echo "-- left Shift+Alt switches the layout"
+mkdir -p "$SB/ls"
+cat > "$SB/ls/xfconf-query" <<'STUB'
+#!/bin/sh
+while [ $# -gt 0 ]; do case "$1" in -p) p=$2; shift ;; -s) v=$2; s=1; shift ;; -r) r=1 ;; -c|-t) shift ;; esac; shift; done
+f="$LS/$(echo "$p" | tr / _)"
+if [ "${s:-}" ]; then echo "$v" > "$f"; elif [ "${r:-}" ]; then rm -f "$f"; else cat "$f" 2>/dev/null; fi
+STUB
+printf '#!/bin/sh\nprintf "model:  pc105\\nlayout:  us,hu\\nvariant:  ,\\n$XOPT"\n' > "$SB/ls/setxkbmap"
+chmod +x "$SB/ls/"*; export LS="$SB/ls/db"; mkdir "$LS"; G="$LS/_Default_XkbOptions_Group"
+ls_() { PATH="$SB/ls:$PATH" bash desktop/xfce-global-keyboard/layout-shortcut.sh "$@" > "$SB/out" 2>&1; }
+XOPT='options:  grp:caps_toggle\n' ls_; assert_no_file "$G" "a system-wide switching key is kept"
+echo grp:win_space_toggle > "$G"; ls_; assert_eq "$(cat "$G")" "grp:win_space_toggle" "the user's own switching key is kept"
+rm "$G"; echo false > "$LS/_Default_XkbDisable"; ls_
+assert_eq "$(cat "$G")" "grp:lalt_lshift_toggle" "left Shift+Alt is set"
+assert_no_file "$LS/_Default_XkbLayout" "layouts set in XFCE are left alone"
+ls_ --undo; assert_no_file "$G" "undo removes it"
+rm "$LS/_Default_XkbDisable"; ls_
+assert_eq "$(cat "$LS/_Default_XkbLayout") $(cat "$LS/_Default_XkbDisable")" "us,hu false" "system layouts are taken over, so that XFCE applies the key"
+unset LS
 
 echo "-- layout indicator replaces the xkb plugin"
 mkdir -p "$SB/xp"

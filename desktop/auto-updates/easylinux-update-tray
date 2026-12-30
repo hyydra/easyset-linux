@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Tray icon that is there only while system updates or a restart are waiting. It never opens a window
+or popup by itself: a click opens the update manager. Reads the package lists the system already has
+(no root, no download).
+    easylinux-update-tray           run in the tray
+    easylinux-update-tray --status  print what the icon would say
+"""
+import fcntl
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+
+FIRST_CHECK = 60        # seconds: let the session start first
+INTERVAL = 30 * 60
+REBOOT_FILE = os.environ.get("EASYLINUX_REBOOT_FILE", "/var/run/reboot-required")
+MANAGERS = [[os.path.expanduser("~/.local/bin/windows-update-gui.py"), "--automatic"], ["update-manager"],
+            ["gnome-software", "--mode=updates"], ["plasma-discover", "--mode", "update"], ["synaptic-pkexec"]]
+
+
+def status():
+    """(icon, text) to show, or None when there is nothing to do."""
+    if os.path.exists(REBOOT_FILE):
+        return "system-reboot", "Restart the computer to finish the updates"
+    try:
+        p = subprocess.run(["apt-get", "-s", "--with-new-pkgs", "upgrade"], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"), check=False)
+    except OSError:
+        return None
+    count = len(re.findall(r"^Inst ", p.stdout, re.M))
+    if p.returncode or not count:
+        return None
+    return "software-update-available", "1 update available" if count == 1 else f"{count} updates available"
+
+
+def open_manager(*_):
+    for command in MANAGERS:
+        if shutil.which(command[0]):
+            subprocess.Popen(command, start_new_session=True)
+            return
+
+
+def main():
+    if sys.argv[1:] == ["--status"]:
+        found = status()
+        print(found[1] if found else "nothing to do")
+        return
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+
+    lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~"),
+                             "easylinux-update-tray.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return   # already in the tray
+
+    icon = Gtk.StatusIcon(visible=False)
+    icon.connect("activate", open_manager)
+
+    def show(found):
+        if found:
+            icon.set_from_icon_name(found[0])
+            icon.set_tooltip_text(found[1])
+        icon.set_visible(bool(found))
+
+    def check(again):
+        # apt takes a second or two: not in the thread that draws
+        threading.Thread(target=lambda: GLib.idle_add(show, status()), daemon=True).start()
+        return again
+
+    GLib.timeout_add_seconds(FIRST_CHECK, check, False)
+    GLib.timeout_add_seconds(INTERVAL, check, True)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

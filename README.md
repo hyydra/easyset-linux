@@ -43,6 +43,7 @@ easyset linux is built on top of **XFCE**: the look (theme, icons, panel, deskto
 
 #### XFCE Global Keyboard Layout (`desktop/xfce-global-keyboard`)
 - Prevents language/layout resets between different application windows.
+- Left Shift + left Alt switches to the next layout, and the panel indicator follows at once (`layout-shortcut.sh`, undo with `--undo`). The right Alt stays AltGr. A switching key you already set is kept. Shortcuts that contain Shift+Alt, such as Shift+Alt+Tab, switch the layout as well.
 - Enforces a single global layout policy across the entire desktop.
 - The panel's layout indicator shows the language in capitals in the normal panel font (`HU`, `US`) instead of a flag: the stock xkb plugin hard-codes a bold monospace font and lowercase codes, so it is replaced by a Generic Monitor (genmon) plugin running `easylinux-layout`. Clicking it switches to the next layout. A panel without the xkb plugin gets the indicator next to the tray when more than one layout is set (Settings > Keyboard > Layout). Undo: `desktop/xfce-global-keyboard/layout-indicator.sh --undo`.
 - Hides IBus's redundant "EN" tray icon when IBus has no real input method (only plain keyboard engines): its menu opens in the top-left corner of the screen instead of by the icon, where it goes unnoticed and grabs the keyboard, so Print Screen and other shortcuts stop working until you click elsewhere. IBus itself keeps running; bring the icon back with `gsettings set org.freedesktop.ibus.panel show-icon-on-systray true`.
@@ -84,7 +85,7 @@ easyset linux is built on top of **XFCE**: the look (theme, icons, panel, deskto
 
 #### Windows-Style Update Manager (`desktop/windows-update`)
 - Graphical update manager that asks before installing updates and before restarting (`windows-update-gui.py`).
-- After wake-up or lid open, offers known updates at most once a day (`windows-update-listener.py`).
+- Never opens by itself: the tray icon shows when updates are waiting (see [Automatic updates](#automatic-updates)).
 - Uses the administrator prompt (`pkexec`), never passwordless `sudo`. It never removes packages to update, and it cannot roll packages back.
 - Installed via `easyset --windows-update` or from `desktop/windows-update/install.sh`.
 
@@ -148,6 +149,10 @@ The tests run fully sandboxed (temp dirs, stubbed `sudo`, fake `grub-mkconfig`);
 `easyset --charge-limit 80` stops charging at 80% (and starts again below 75%) to wear the battery less; `easyset --charge-limit status` shows the thresholds, `easyset --charge-limit off` removes the limit. The limit is applied again at every boot. It is opt-in and not part of `--system`. The idea comes from the charge limit setting of KDE Plasma and GNOME, see [CREDITS.md](CREDITS.md).
 
 ## Automatic updates
+
+**Updates never open a window by themselves.** `easyset --user` stops Ubuntu's Update Manager from opening on its own and shows a tray icon only while updates or a restart are waiting (on Linux Mint, Mint's own icon, without its popups). Undo: `desktop/auto-updates/quiet-updates.sh --undo`.
+
+`easyset --system` turns on background updates (`unattended-upgrades`) for the distribution's own archive only, and never reboots by itself. Where Linux Mint's automatic updates are already on, nothing is changed. To turn it off, set `AUTO_OS_UPDATES=0` in `/etc/easyset/easyset.conf` and delete `/etc/apt/apt.conf.d/51easylinux-distro-updates`.
 
 `easyset --auto-updates` (opt-in, not part of `--system`) installs `unattended-upgrades` and lets it update the Ubuntu archive **and every third-party apt repository that is configured at that moment** (Chrome, Tailscale, vendor repositories such as Claude Desktop's), without ever rebooting by itself, and adds a daily timer that updates the user's Flatpak apps. Snaps already refresh themselves. Auto-updating a third-party repository is a trust decision, so re-run it after you add a new repository and remove `/etc/apt/apt.conf.d/51easylinux-auto-updates` to stop (`desktop/auto-updates/install.sh --undo` removes the Flatpak timer).
 

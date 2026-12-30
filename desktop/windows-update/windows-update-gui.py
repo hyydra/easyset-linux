@@ -190,7 +190,7 @@ def main():
     parser = argparse.ArgumentParser(description="easyset update manager")
     parser.add_argument("--fullscreen", action="store_true")
     parser.add_argument("--windowed", action="store_true", help="default; kept for old launchers")
-    parser.add_argument("--automatic", action="store_true", help="opened by the listener")
+    parser.add_argument("--automatic", action="store_true", help="opened from the tray icon: show the updates that are already known")
     parser.add_argument("--then-sleep", action="store_true", help="suspend after a successful update")
     args = parser.parse_args()
 

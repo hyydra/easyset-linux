@@ -119,7 +119,7 @@ P="/plugins/plugin-$gid"
 q -p "$P" -n -t string -s genmon
 q -p "$P/command" -n -t string -s "$BIN genmon-$gid"
 q -p "$P/use-label" -n -t bool -s false
-q -p "$P/update-period" -n -t int -s 30000      # clicks redraw at once; this only catches outside changes
+q -p "$P/update-period" -n -t int -s 30000      # changes redraw at once (easylinux-layout watch)
 q -p "$P/font" -n -t string -s "$FONT"
 q -p "$P/enable-single-row" -n -t bool -s true
 q -p "$P/easylinux-replaced" -n -t int -s "$xid"
